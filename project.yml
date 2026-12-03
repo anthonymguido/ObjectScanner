@@ -18,3 +18,17 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.ObjectScanner
         INFOPLIST_FILE: ObjectScanner/Info.plist
         TARGETED_DEVICE_FAMILY: "1,2"
+    scheme:
+      testTargets: [ObjectScannerTests]
+  ObjectScannerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [ObjectScannerTests]
+    dependencies:
+      - target: ObjectScanner
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.ObjectScannerTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/ObjectScanner.app/ObjectScanner
+        BUNDLE_LOADER: $(TEST_HOST)
