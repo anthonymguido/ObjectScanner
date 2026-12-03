@@ -5,10 +5,57 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// Writes the point cloud and camera poses a build produces.
+/// The text/JSON formatting is in plain functions (`plyText`, `posesJSON`) so tests can cover it.
 enum ScanDataWriter {
+    /// One colored point of a point cloud.
+    struct Point {
+        var position: SIMD3<Float>
+        var red: UInt8, green: UInt8, blue: UInt8
+    }
+
+    /// One photo's camera pose.
+    struct Camera {
+        var sample: Int
+        var position: SIMD3<Float>
+        var rotation: simd_quatf
+        /// File name of the photo, if known.
+        var image: String?
+    }
+
     /// Saves the reconstruction's point cloud as an ASCII PLY (opens in MeshLab, CloudCompare, Blender).
     static func writePLY(_ cloud: PhotogrammetrySession.PointCloud, to url: URL) -> Bool {
-        let points = cloud.points
+        let points = cloud.points.map { p -> Point in
+            let c = rgb(p.color)
+            return Point(position: p.position, red: c.0, green: c.1, blue: c.2)
+        }
+        do {
+            try plyText(points).write(to: url, atomically: true, encoding: .utf8)
+            return true
+        } catch {
+            print("Failed to save point cloud: \(error)")
+            return false
+        }
+    }
+
+    /// Saves each photo's camera position (meters) and rotation (quaternion x, y, z, w) as JSON.
+    static func writePoses(_ poses: PhotogrammetrySession.Poses, to url: URL) -> Bool {
+        let cameras = poses.posesBySample.map { sample, pose in
+            Camera(sample: Int(sample), position: pose.translation, rotation: pose.rotation,
+                   image: poses.urlsBySample[sample]?.lastPathComponent)
+        }
+        do {
+            try posesJSON(cameras).write(to: url, options: .atomic)
+            return true
+        } catch {
+            print("Failed to save poses: \(error)")
+            return false
+        }
+    }
+
+    // MARK: Formatting
+
+    /// ASCII PLY text: header, then one "x y z r g b" line per point.
+    static func plyText(_ points: [Point]) -> String {
         var out = """
         ply
         format ascii 1.0
@@ -23,53 +70,38 @@ enum ScanDataWriter {
         end_header
 
         """
-        out.reserveCapacity(points.count * 40)
+        out.reserveCapacity(out.count + points.count * 40)
         for p in points {
-            let c = rgb(p.color)
-            out += "\(p.position.x) \(p.position.y) \(p.position.z) \(c.0) \(c.1) \(c.2)\n"
+            out += "\(p.position.x) \(p.position.y) \(p.position.z) \(p.red) \(p.green) \(p.blue)\n"
         }
-        do {
-            try out.write(to: url, atomically: true, encoding: .utf8)
-            return true
-        } catch {
-            print("Failed to save point cloud: \(error)")
-            return false
-        }
+        return out
     }
 
-    /// Saves each photo's camera position (meters) and rotation (quaternion x, y, z, w) as JSON.
-    static func writePoses(_ poses: PhotogrammetrySession.Poses, to url: URL) -> Bool {
-        var cameras: [[String: Any]] = []
-        for (sample, pose) in poses.posesBySample.sorted(by: { $0.key < $1.key }) {
-            let q = pose.rotation.vector
+    /// Pretty-printed JSON with sorted keys; cameras in sample order.
+    static func posesJSON(_ cameras: [Camera]) throws -> Data {
+        let entries: [[String: Any]] = cameras.sorted { $0.sample < $1.sample }.map { cam in
+            let q = cam.rotation.vector
             var entry: [String: Any] = [
-                "sample": sample,
-                "position": [pose.translation.x, pose.translation.y, pose.translation.z],
+                "sample": cam.sample,
+                "position": [cam.position.x, cam.position.y, cam.position.z],
                 "rotation_xyzw": [q.x, q.y, q.z, q.w],
             ]
-            if let file = poses.urlsBySample[sample] { entry["image"] = file.lastPathComponent }
-            cameras.append(entry)
+            if let image = cam.image { entry["image"] = image }
+            return entry
         }
         let json: [String: Any] = [
             "description": "Camera pose for each photo, in the model's coordinate space (meters, Y up). Rotation is a quaternion.",
-            "cameras": cameras,
+            "cameras": entries,
         ]
-        do {
-            let data = try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys])
-            try data.write(to: url, options: .atomic)
-            return true
-        } catch {
-            print("Failed to save poses: \(error)")
-            return false
-        }
+        return try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys])
     }
 
     // The point color type differs between SDK versions, so accept the likely ones.
-    private static func rgb(_ c: SIMD4<UInt8>) -> (UInt8, UInt8, UInt8) { (c.x, c.y, c.z) }
-    private static func rgb(_ c: SIMD3<UInt8>) -> (UInt8, UInt8, UInt8) { (c.x, c.y, c.z) }
-    private static func rgb(_ c: SIMD4<Float>) -> (UInt8, UInt8, UInt8) { (byte(c.x), byte(c.y), byte(c.z)) }
-    private static func rgb(_ c: SIMD3<Float>) -> (UInt8, UInt8, UInt8) { (byte(c.x), byte(c.y), byte(c.z)) }
-    private static func byte(_ v: Float) -> UInt8 { UInt8(max(0, min(255, (v * 255).rounded()))) }
+    static func rgb(_ c: SIMD4<UInt8>) -> (UInt8, UInt8, UInt8) { (c.x, c.y, c.z) }
+    static func rgb(_ c: SIMD3<UInt8>) -> (UInt8, UInt8, UInt8) { (c.x, c.y, c.z) }
+    static func rgb(_ c: SIMD4<Float>) -> (UInt8, UInt8, UInt8) { (byte(c.x), byte(c.y), byte(c.z)) }
+    static func rgb(_ c: SIMD3<Float>) -> (UInt8, UInt8, UInt8) { (byte(c.x), byte(c.y), byte(c.z)) }
+    static func byte(_ v: Float) -> UInt8 { UInt8(max(0, min(255, (v * 255).rounded()))) }
 }
 
 /// Packs everything a computer needs to rebuild the model into one zip:

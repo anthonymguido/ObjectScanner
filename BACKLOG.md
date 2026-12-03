@@ -34,4 +34,4 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
 
 ## Discovered
 <!-- New items found while working go here, then get slotted into the order above. -->
-- Keep CI fast: the full PrintExporter tests take ~4 min each unoptimized; the test job now builds with `-O`. If it is still slow, shrink the voxel grid via an internal option used only by tests.
+- [x] Keep CI fast: the test job builds with `-O`; full test run went from 578 s to 9 s (2026-12-03).
