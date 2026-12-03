@@ -9,7 +9,7 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
 
 2. [ ] **Refactor untestable logic into pure, tested functions (no behaviour change).**
    Split into pieces:
-   - 2a. `ScanDataWriter`: move PLY text and poses JSON formatting into functions over plain arrays; test them.
+   - [x] 2a. `ScanDataWriter`: move PLY text and poses JSON formatting into functions over plain arrays; test them.
    - 2b. `CaptureModel` (CaptureView.swift): pull boost/photo-timing decisions, phase mapping and pass logic out of the class.
    - 2c. `ObjectFinder`: pull the label/instance statistics and centering/size maths out of `analyze`.
    - 2d. `Reconstructor`: pull `tileBoxes` and result/note text out; `PrintExporter` floor detection and smoothing made internal and tested.
