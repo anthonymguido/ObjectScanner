@@ -3,7 +3,7 @@
 Ordered: the loop takes the top unblocked item. Items over ~300 changed lines get split here first.
 Mark `[x]` when done (CI green), or `blocked: <reason>`.
 
-1. [ ] **Test harness + CI test job green.**
+1. [x] **Test harness + CI test job green.**
    Done when: `ObjectScannerTests` target exists in `project.yml`, the `test` job in `build-ipa.yml` passes, and the
    `build` job still produces `ObjectScanner.ipa`.
 
@@ -34,3 +34,4 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
 
 ## Discovered
 <!-- New items found while working go here, then get slotted into the order above. -->
+- Keep CI fast: the full PrintExporter tests take ~4 min each unoptimized; the test job now builds with `-O`. If it is still slow, shrink the voxel grid via an internal option used only by tests.

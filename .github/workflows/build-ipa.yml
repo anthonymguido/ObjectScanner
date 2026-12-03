@@ -27,7 +27,8 @@ jobs:
           echo "Testing on $SIM_NAME ($SIM_ID)"
           xcodebuild test -project ObjectScanner.xcodeproj -scheme ObjectScanner \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
-            -resultBundlePath TestResults.xcresult
+            -resultBundlePath TestResults.xcresult \
+            SWIFT_OPTIMIZATION_LEVEL=-O   # PrintExporter's voxel maths takes ~10 min unoptimized
 
       - uses: actions/upload-artifact@v4
         if: failure()
