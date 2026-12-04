@@ -3,7 +3,7 @@ import simd
 
 /// One piece of a live LiDAR mesh, in the piece's own coordinates: what an `ARMeshAnchor` carries
 /// (its geometry's vertices and triangle indices, plus the anchor's transform), kept free of ARKit so it can be tested.
-struct MeshPiece {
+struct MeshPiece: Sendable {
     var vertices: [SIMD3<Float>]
     /// Three indices per triangle into `vertices`.
     var faces: [UInt32]
@@ -127,5 +127,62 @@ enum LiveMesh {
     private static func f(_ x: Float) -> String {
         let s = String(format: "%.4f", x)
         return s == "-0.0000" ? "0.0000" : s
+    }
+}
+
+/// Size and detail of a saved furniture mesh, kept with the scan so the list and page don't reopen the file.
+struct MeshFacts: Codable, Hashable {
+    var triangles = 0
+    /// Bounding box in metres: width (x), height (y), depth (z).
+    var width: Float = 0
+    var height: Float = 0
+    var depth: Float = 0
+
+    init(triangles: Int = 0, width: Float = 0, height: Float = 0, depth: Float = 0) {
+        self.triangles = triangles
+        self.width = width
+        self.height = height
+        self.depth = depth
+    }
+
+    init(mesh: TriangleMesh) {
+        let b = mesh.bounds
+        let size = b.max - b.min
+        self.init(triangles: mesh.triangleCount, width: size.x, height: size.y, depth: size.z)
+    }
+
+    var isEmpty: Bool { triangles == 0 }
+
+    /// e.g. "1.20 × 0.85 × 0.90 m (width × height × depth)".
+    var sizeText: String {
+        String(format: "%.2f × %.2f × %.2f m", width, height, depth)
+    }
+
+    /// e.g. "12,345 triangles".
+    var detailText: String {
+        "\(triangles.formatted()) triangle\(triangles == 1 ? "" : "s")"
+    }
+}
+
+enum MeshScanOutcome {
+    /// How a finished furniture scan changes the scan's record.
+    static func apply(to scan: inout Scan, facts: MeshFacts?, error: String?) {
+        scan.meshFacts = facts
+        if let facts, error == nil {
+            scan.status = .ready
+            scan.errorMessage = nil
+            scan.buildNote = facts.isEmpty
+                ? "No mesh was captured. Scan again, moving slowly around the object with it in view." : nil
+        } else {
+            scan.status = .failed
+            scan.errorMessage = "The scan couldn't be saved: \(error ?? "no mesh was captured.")"
+        }
+    }
+
+    /// Merges the pieces, joins their seams and writes them as OBJ. Returns the mesh's facts.
+    static func save(_ pieces: [MeshPiece], to url: URL) throws -> MeshFacts {
+        let mesh = LiveMesh.weld(LiveMesh.merge(pieces))
+        try LiveMesh.objText(mesh).write(to: url, atomically: true, encoding: .utf8)
+        return MeshFacts(mesh: mesh)
     }
 }

@@ -10,10 +10,11 @@ struct DetailSections: Equatable {
     var experiments = false      // Tiled build test
     var deletePhotos = false     // Delete photos to free space
     var roomFacts = false        // walls / doors / windows found
+    var mesh = false             // furniture: mesh size and Share mesh (.obj)
     /// Shown when there is nothing to do with the scan.
     var emptyMessage: String?
 
-    init(kind: ScanKind, hasModel: Bool, imageCount: Int, building: Bool) {
+    init(kind: ScanKind, hasModel: Bool, imageCount: Int, building: Bool, hasMesh: Bool = false) {
         let hasPhotos = imageCount > 0
         viewAndShare = hasModel
         switch kind {
@@ -27,6 +28,9 @@ struct DetailSections: Equatable {
         case .room:
             roomFacts = hasModel
             if !hasModel { emptyMessage = "This room wasn't saved. Delete this scan and scan the room again." }
+        case .furniture:
+            mesh = hasMesh
+            if !hasModel && !hasMesh { emptyMessage = "This scan wasn't saved. Delete it and scan again." }
         }
     }
 }

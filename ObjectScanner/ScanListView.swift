@@ -18,6 +18,7 @@ struct ScanListView: View {
 
     private var canCapture: Bool { DeviceSupport.canCapture }
     private var canScanRooms: Bool { DeviceSupport.canScanRooms }
+    private var canScanFurniture: Bool { DeviceSupport.canScanFurniture }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -44,7 +45,7 @@ struct ScanListView: View {
                         .accessibilityLabel("Settings")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    if canScanRooms {
+                    if canScanRooms || canScanFurniture {
                         Menu {
                             Button { startNaming(.objectCapture) } label: {
                                 Label("Object scan", systemImage: ScanKind.objectCapture.symbol)
@@ -53,6 +54,11 @@ struct ScanListView: View {
                             Button { startNaming(.room) } label: {
                                 Label("Room scan", systemImage: ScanKind.room.symbol)
                             }
+                            .disabled(!canScanRooms)
+                            Button { startNaming(.furniture) } label: {
+                                Label("Furniture scan (live mesh)", systemImage: ScanKind.furniture.symbol)
+                            }
+                            .disabled(!canScanFurniture)
                         } label: { Image(systemName: "plus") }
                             .accessibilityLabel("New scan")
                     } else {
@@ -62,15 +68,15 @@ struct ScanListView: View {
                     }
                 }
             }
-            .alert(newKind == .room ? "New room scan" : "New scan", isPresented: $naming) {
-                TextField(newKind == .room ? "e.g. Living room" : "e.g. Coffee mug", text: $newName)
+            .alert(NewScanText.title(newKind), isPresented: $naming) {
+                TextField(NewScanText.placeholder(newKind), text: $newName)
                 Button("Cancel", role: .cancel) {}
                 Button("Start") {
                     let scan = store.create(name: newName, kind: newKind)
                     capturing = CaptureTarget(id: scan.id, kind: newKind)
                 }
             } message: {
-                Text(newKind == .room ? "Name the room you're about to scan." : "Name the object you're about to scan.")
+                Text(NewScanText.message(newKind))
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .fullScreenCover(item: $capturing) { target in
@@ -81,6 +87,7 @@ struct ScanListView: View {
                 switch target.kind {
                 case .objectCapture: CaptureView(scanID: target.id, onComplete: open)
                 case .room: RoomCaptureScreen(scanID: target.id, onComplete: open)
+                case .furniture: FurnitureScanScreen(scanID: target.id, onComplete: open)
                 }
             }
         }
@@ -171,6 +178,33 @@ struct ScanThumbnail: View {
             image = await Task.detached(priority: .utility) {
                 UIImage(contentsOfFile: url.path)?.preparingThumbnail(of: CGSize(width: 160, height: 160))
             }.value
+        }
+    }
+}
+
+/// Wording of the "name your scan" alert for each kind.
+enum NewScanText {
+    static func title(_ kind: ScanKind) -> String {
+        switch kind {
+        case .objectCapture: return "New scan"
+        case .room: return "New room scan"
+        case .furniture: return "New furniture scan"
+        }
+    }
+
+    static func placeholder(_ kind: ScanKind) -> String {
+        switch kind {
+        case .objectCapture: return "e.g. Coffee mug"
+        case .room: return "e.g. Living room"
+        case .furniture: return "e.g. Armchair"
+        }
+    }
+
+    static func message(_ kind: ScanKind) -> String {
+        switch kind {
+        case .objectCapture: return "Name the object you're about to scan."
+        case .room: return "Name the room you're about to scan."
+        case .furniture: return "Name the furniture you're about to scan."
         }
     }
 }

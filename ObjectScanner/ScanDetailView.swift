@@ -29,7 +29,7 @@ struct ScanDetailView: View {
 
     private func sections(_ scan: Scan) -> DetailSections {
         DetailSections(kind: scan.kind, hasModel: store.hasModel(scanID), imageCount: scan.imageCount,
-                       building: isBuildingThis)
+                       building: isBuildingThis, hasMesh: store.hasMesh(scanID))
     }
 
     var body: some View {
@@ -54,6 +54,10 @@ struct ScanDetailView: View {
                         LabeledContent("Type", value: scan.kind.title)
                         if sections(scan).roomFacts, let facts = scan.roomFacts {
                             LabeledContent("Found", value: facts.summary)
+                        }
+                        if sections(scan).mesh, let facts = scan.meshFacts {
+                            LabeledContent("Size", value: facts.sizeText)
+                            LabeledContent("Detail", value: facts.detailText)
                         }
                     }
                     LabeledContent("Storage used", value: sizeText.isEmpty ? "…" : sizeText)
@@ -83,6 +87,7 @@ struct ScanDetailView: View {
                 }
 
                 floorPlanSection(scan)
+                meshSection(scan)
                 modelSection(scan)
                 printSection(scan)
                 exportSection(scan)
@@ -108,6 +113,35 @@ struct ScanDetailView: View {
     }
 
     // MARK: Sections
+
+    @ViewBuilder
+    private func meshSection(_ scan: Scan) -> some View {
+        if sections(scan).mesh {
+            Section {
+                Button { shareMesh(name: scan.name) } label: {
+                    Label("Share mesh (.obj)", systemImage: "square.and.arrow.up")
+                }
+            } header: {
+                Text("Live mesh")
+            } footer: {
+                Text("The raw LiDAR mesh in metres, without colour. It includes whatever was around the furniture; open it in Blender or another 3D app to trim it.")
+            }
+        }
+    }
+
+    private func shareMesh(name: String) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("mesh-(scanID.uuidString)", isDirectory: true)
+        let dest = dir.appendingPathComponent(FileNames.mesh(name))
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: dest)
+            try FileManager.default.copyItem(at: store.meshURL(for: scanID), to: dest)
+            shareItems = [dest]
+            sharing = true
+        } catch {
+            print("Failed to prepare mesh for sharing: (error)")
+        }
+    }
 
     @ViewBuilder
     private func floorPlanSection(_ scan: Scan) -> some View {

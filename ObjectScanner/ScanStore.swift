@@ -72,6 +72,9 @@ final class ScanStore: ObservableObject {
     /// Room scans: RoomPlan's CapturedRoom as JSON (walls, doors, windows, objects), for the floor plan.
     /// The room's 3D model is saved as model.usdz like any other scan, so viewing and sharing work the same.
     func roomDataURL(for id: UUID) -> URL { folder(for: id).appendingPathComponent("room.json") }
+    /// Furniture scans: the live LiDAR mesh (metres, Y up) as Wavefront OBJ.
+    func meshURL(for id: UUID) -> URL { folder(for: id).appendingPathComponent("mesh.obj") }
+    func hasMesh(_ id: UUID) -> Bool { fm.fileExists(atPath: meshURL(for: id).path) }
 
     /// True when the point cloud and poses for an export already exist.
     func hasExportData(_ id: UUID) -> Bool {
@@ -151,7 +154,7 @@ final class ScanStore: ObservableObject {
             let id = scans[i].id
             let interrupted = [ScanStatus.capturing, .processing].contains(scans[i].status)
             let photos = interrupted && scans[i].kind.usesPhotos ? imageFiles(for: id).count : 0
-            if let fixed = Self.recovered(scans[i], hasModel: hasModel(id), photoCount: photos) {
+            if let fixed = Self.recovered(scans[i], hasModel: hasModel(id) || hasMesh(id), photoCount: photos) {
                 scans[i] = fixed
                 changed = true
             }
@@ -172,7 +175,9 @@ final class ScanStore: ObservableObject {
         guard old == .capturing || old == .processing else { return nil }
         guard s.kind.usesPhotos else {
             s.status = .failed
-            s.errorMessage = "The room scan was interrupted before it was saved. Delete it and scan the room again."
+            s.errorMessage = s.kind == .room
+                ? "The room scan was interrupted before it was saved. Delete it and scan the room again."
+                : "The scan was interrupted before it was saved. Delete it and scan again."
             return s
         }
         s.imageCount = photoCount

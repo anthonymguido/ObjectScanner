@@ -5,7 +5,8 @@ and the app builds a textured 3D model (`.usdz`) on the phone. You can spin it a
 your room in AR, or share it to Files, AirDrop, Messages and so on.
 
 It can also scan a whole **room** with Apple's RoomPlan: walls, doors, windows and furniture become
-a 3D model of the room (see [Scanning a room](#scanning-a-room)).
+a 3D model of the room (see [Scanning a room](#scanning-a-room)). For big things like a sofa or a
+table there is a **furniture** mode that builds a live LiDAR mesh (see [Scanning furniture](#scanning-furniture)).
 
 > Needs **iOS 17 or later** and a phone with a **LiDAR scanner**: iPhone 12 Pro / Pro Max or any
 > later **Pro** model, or a recent iPad Pro. Other phones can install the app but can't scan.
@@ -133,6 +134,19 @@ Glass walls, mirrors and very dark rooms confuse it.
 
 ---
 
+## Scanning furniture
+
+1. **+** → **Furniture scan (live mesh)** → name it → **Start**. (LiDAR phones only.)
+2. Walk slowly all the way around it, about 1 m away, pointing at the top and the lower parts too.
+   The mesh appears over the camera picture as the LiDAR scanner sees it; the triangle count goes up.
+3. Tap **Done**. The mesh is saved straight away; tap **Finish** to open the scan.
+4. On its page: its size (width × height × depth) and detail, and **Share mesh (.obj)**.
+
+For now the mesh has no colour and includes whatever was around the furniture (floor, walls).
+Trimming, colour and viewing it in 3D / AR are on the way.
+
+---
+
 ## Roadmap
-- **Phase 2 – Live LiDAR mesh + camera color**: a "large object / furniture" mode that builds a
-  mesh in real time, paints it with camera frames, and exports `.usdz` / `.obj`.
+- **Furniture mode, next steps**: trim the mesh to the furniture, `.usdz` export with View in 3D / AR,
+  and colour from the camera.
