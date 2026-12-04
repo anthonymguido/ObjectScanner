@@ -37,7 +37,7 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    Docs checked 2026-12-04: `CapturedRoom.Surface`/`Object` have `transform` (simd_float4x4) and `dimensions`
    (simd_float3; surfaces: width × height); `polygonCorners` (iOS 17) is in local plane coordinates.
    Split into pieces:
-   - 4a. Pure `FloorPlan` (segments along each surface's width, object boxes, bounds, size, wall height,
+   - [x] 4a. Pure `FloorPlan` (segments along each surface's width, object boxes, bounds, size, wall height,
      alignment/normalize, CSV) with tests; `FloorPlanItems` adapter from `CapturedRoom` / room.json.
    - 4b. Floor plan drawing (SwiftUI `Canvas`) on the room page with the dimensions line.
    - 4c. Export: floor plan PDF and PNG, dimensions CSV, via the share sheet.
