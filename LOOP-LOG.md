@@ -15,3 +15,4 @@ One line per iteration: date | backlog item | commit | CI result | notes
 2026-12-04 | 4c Floor plan export (PDF/PNG/CSV) | eda8ff9 | green (145 tests) | Share floor plan button; item 4 done; files unverified on device
 2026-12-04 | 5a Live mesh merge/weld/crop/OBJ | 287b619 | green (157 tests) | item 5 split into 5a-5d; nothing user-visible yet
 2026-12-04 | 5b Furniture live mesh screen | 8408f4d + 0fa4942 | green on 2nd try (169 tests) | 1st try: tests needed @MainActor; mesh scan unverified on device
+2026-12-04 | 5c Furniture trim + usdz | f4c49b3 | green (180 tests, 1 skipped) | usdz round-trip skipped: ModelIO cannot write .usdz on simulator; added 5c2 to pack usdz ourselves
