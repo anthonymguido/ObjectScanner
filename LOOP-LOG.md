@@ -11,3 +11,4 @@ One line per iteration: date | backlog item | commit | CI result | notes
 2026-12-04 | 3b Room capture screen (RoomPlan) | 440d7cf | green (117 tests) | RoomCaptureView + model.usdz/room.json save, +-menu Object/Room; on-device behaviour unverified (phone checklist)
 2026-12-04 | 3c Room detail page + README | a15ebb3 | green (125 tests) | DetailSections rules tested; item 3 complete; CI wait now a script keyed on head_sha
 2026-12-04 | 4a Floor plan geometry + CSV | 71f5c72 | green (135 tests) | item 4 split into 4a-4c; nothing user-visible yet
+2026-12-04 | 4b Floor plan drawing on room page | 85e2784 | green (141 tests) | Canvas plan + legend + room size; look unverified on device
