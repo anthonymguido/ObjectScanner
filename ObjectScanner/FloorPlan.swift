@@ -124,6 +124,22 @@ struct FloorPlan: Equatable {
         return text
     }
 
+    /// What VoiceOver reads for the drawing, e.g.
+    /// "Floor plan, 4.0 × 3.0 m, walls 2.5 m high. 4 walls, 1 door, 2 windows. Furniture: bed, table."
+    var accessibilitySummary: String {
+        var parts = ["Floor plan" + (dimensionsText.map { ", " + $0 } ?? "")]
+        let counts: [(PlanItem.Kind, String)] = [(.wall, "wall"), (.door, "door"), (.window, "window"), (.opening, "opening")]
+        let found = counts.compactMap { kind, noun -> String? in
+            let n = segments.filter { $0.kind == kind }.count
+            return n == 0 ? nil : "\(n) \(noun)\(n == 1 ? "" : "s")"
+        }
+        parts.append(found.isEmpty ? "No walls found" : found.joined(separator: ", "))
+        var seen = Set<String>()
+        let furniture = boxes.map(\.label).filter { seen.insert($0).inserted }
+        if !furniture.isEmpty { parts.append("Furniture: " + furniture.joined(separator: ", ")) }
+        return parts.joined(separator: ". ") + "."
+    }
+
     /// One row per item: kind, number, label, width, height, depth (metres, 2 decimals), center x/y on the plan.
     var csv: String {
         var rows = ["kind,number,label,width_m,height_m,depth_m,center_x_m,center_y_m"]

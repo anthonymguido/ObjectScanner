@@ -19,7 +19,8 @@ struct FloorPlanView: View {
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .accessibilityElement()
-        .accessibilityLabel("Floor plan. \(plan.dimensionsText ?? "")")
+        .accessibilityLabel(plan.accessibilitySummary)
+        .accessibilityAddTraits(.isImage)
     }
 
     static func draw(_ plan: FloorPlan, layout: PlanLayout, lengths: Bool, in context: inout GraphicsContext) {
@@ -83,6 +84,8 @@ struct FloorPlanLegend: View {
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Key: walls black, doors orange, windows blue, openings green")
     }
 
     private func item(_ color: Color, _ title: String) -> some View {

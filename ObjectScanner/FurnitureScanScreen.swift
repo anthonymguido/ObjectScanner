@@ -130,6 +130,8 @@ struct FurnitureScanScreen: View {
                             .font(.caption.monospacedDigit())
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(.ultraThinMaterial, in: Capsule())
+                            .accessibilityLabel("Mesh so far: " + controller.triangles.formatted() + " triangles")
+                            .accessibilityAddTraits(.updatesFrequently)
                     }
                 }
                 StepBanner(text: bannerText)

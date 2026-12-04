@@ -153,6 +153,7 @@ struct ScanRow: View {
             }
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -173,6 +174,7 @@ struct ScanThumbnail: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10))
+        .accessibilityHidden(true)   // decorative: the name and status next to it say what it is
         .task(id: url) {
             guard let url else { image = nil; return }
             image = await Task.detached(priority: .utility) {

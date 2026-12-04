@@ -154,5 +154,6 @@ rather than a sharp photo texture, and spots no picture saw stay grey. Furniture
 ---
 
 ## Roadmap
-- **Quality passes**: clearer error messages and accessibility labels. (Done: copies made for sharing are
+- **Quality passes**: clearer error messages. (Done: VoiceOver reads the floor plan (size, walls, doors,
+  windows, furniture), each scan row as one item, and the live mesh triangle count. Copies made for sharing are
   cleared when the app starts and when you delete a scan, so they don't pile up.)
