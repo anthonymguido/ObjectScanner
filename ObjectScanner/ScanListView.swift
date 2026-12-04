@@ -7,12 +7,17 @@ struct ScanListView: View {
     @State private var path: [UUID] = []
     @State private var naming = false
     @State private var newName = ""
+    @State private var newKind: ScanKind = .objectCapture
     @State private var capturing: CaptureTarget?
     @State private var showSettings = false
 
-    private struct CaptureTarget: Identifiable { let id: UUID }
+    private struct CaptureTarget: Identifiable {
+        let id: UUID
+        let kind: ScanKind
+    }
 
     private var canCapture: Bool { DeviceSupport.canCapture }
+    private var canScanRooms: Bool { DeviceSupport.canScanRooms }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -39,26 +44,43 @@ struct ScanListView: View {
                         .accessibilityLabel("Settings")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { startNaming() } label: { Image(systemName: "plus") }
-                        .disabled(!canCapture)
-                        .accessibilityLabel("New scan")
+                    if canScanRooms {
+                        Menu {
+                            Button { startNaming(.objectCapture) } label: {
+                                Label("Object scan", systemImage: ScanKind.objectCapture.symbol)
+                            }
+                            .disabled(!canCapture)
+                            Button { startNaming(.room) } label: {
+                                Label("Room scan", systemImage: ScanKind.room.symbol)
+                            }
+                        } label: { Image(systemName: "plus") }
+                            .accessibilityLabel("New scan")
+                    } else {
+                        Button { startNaming(.objectCapture) } label: { Image(systemName: "plus") }
+                            .disabled(!canCapture)
+                            .accessibilityLabel("New scan")
+                    }
                 }
             }
-            .alert("New scan", isPresented: $naming) {
-                TextField("e.g. Coffee mug", text: $newName)
+            .alert(newKind == .room ? "New room scan" : "New scan", isPresented: $naming) {
+                TextField(newKind == .room ? "e.g. Living room" : "e.g. Coffee mug", text: $newName)
                 Button("Cancel", role: .cancel) {}
                 Button("Start") {
-                    let scan = store.create(name: newName)
-                    capturing = CaptureTarget(id: scan.id)
+                    let scan = store.create(name: newName, kind: newKind)
+                    capturing = CaptureTarget(id: scan.id, kind: newKind)
                 }
             } message: {
-                Text("Name the object you're about to scan.")
+                Text(newKind == .room ? "Name the room you're about to scan." : "Name the object you're about to scan.")
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .fullScreenCover(item: $capturing) { target in
-                CaptureView(scanID: target.id) { id in
-                    // Open the new scan once the camera screen has gone.
+                // Open the new scan once the camera screen has gone.
+                let open: (UUID) -> Void = { id in
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { path.append(id) }
+                }
+                switch target.kind {
+                case .objectCapture: CaptureView(scanID: target.id, onComplete: open)
+                case .room: RoomCaptureScreen(scanID: target.id, onComplete: open)
                 }
             }
         }
@@ -73,8 +95,12 @@ struct ScanListView: View {
                  : "This device can't scan objects. It needs iOS 17 or later and a LiDAR scanner (iPhone 12 Pro or a later Pro model, or a recent iPad Pro).")
         } actions: {
             if canCapture {
-                Button("New scan") { startNaming() }
+                Button("New scan") { startNaming(.objectCapture) }
                     .buttonStyle(.borderedProminent)
+            }
+            if canScanRooms {
+                Button("New room scan") { startNaming(.room) }
+                    .buttonStyle(.bordered)
             }
         }
     }
@@ -86,7 +112,8 @@ struct ScanListView: View {
             .foregroundStyle(.secondary)
     }
 
-    private func startNaming() {
+    private func startNaming(_ kind: ScanKind) {
+        newKind = kind
         newName = ""
         naming = true
     }

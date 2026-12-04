@@ -1,5 +1,6 @@
 import SwiftUI
 import RealityKit
+import RoomPlan
 
 @main
 struct ObjectScannerApp: App {
@@ -18,4 +19,6 @@ struct ObjectScannerApp: App {
 enum DeviceSupport {
     /// Object Capture needs iOS 17+ and a LiDAR scanner (iPhone 12 Pro or later Pro models, recent iPad Pro).
     @MainActor static var canCapture: Bool { ObjectCaptureSession.isSupported }
+    /// RoomPlan needs a LiDAR scanner too (iOS 16+).
+    @MainActor static var canScanRooms: Bool { RoomCaptureSession.isSupported }
 }

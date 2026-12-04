@@ -77,6 +77,8 @@ struct Scan: Identifiable, Codable, Hashable {
     var builtQuality: String?
     /// Something to know about the last build, shown on the scan's page.
     var buildNote: String?
+    /// Room scans: what RoomPlan found (walls, doors, windows…).
+    var roomFacts: RoomFacts?
 
     init(name: String) {
         self.name = name
@@ -96,5 +98,6 @@ struct Scan: Identifiable, Codable, Hashable {
         errorMessage = try c.decodeIfPresent(String.self, forKey: .errorMessage)
         builtQuality = try c.decodeIfPresent(String.self, forKey: .builtQuality)
         buildNote = try c.decodeIfPresent(String.self, forKey: .buildNote)
+        roomFacts = try? c.decodeIfPresent(RoomFacts.self, forKey: .roomFacts)
     }
 }
