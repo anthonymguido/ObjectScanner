@@ -124,7 +124,7 @@ enum ScanExporter {
 
     private static func makeZip(_ input: Input) throws -> URL {
         let fm = FileManager.default
-        let safe = input.name.components(separatedBy: CharacterSet(charactersIn: "/\\:?*\"<>|")).joined(separator: "-")
+        let safe = FileNames.safe(input.name)
         let base = (safe.isEmpty ? "Scan" : safe) + " scan data"
         let work = fm.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString)", isDirectory: true)
         let folder = work.appendingPathComponent(base, isDirectory: true)

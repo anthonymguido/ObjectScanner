@@ -22,6 +22,7 @@ struct ScanDetailView: View {
     @State private var printResult: String?
     @State private var floorPlan: FloorPlan?
     @State private var floorPlanError: String?
+    @State private var floorPlanShareError: String?
 
     private var scan: Scan? { store.scan(scanID) }
     private var isBuildingThis: Bool { reconstructor.activeScanID == scanID }
@@ -118,6 +119,12 @@ struct ScanDetailView: View {
                     FloorPlanLegend()
                     if let text = plan.dimensionsText {
                         LabeledContent("Room size", value: text)
+                    }
+                    Button { shareFloorPlan(plan, name: scan.name) } label: {
+                        Label("Share floor plan (PDF, PNG, CSV)", systemImage: "square.and.arrow.up")
+                    }
+                    if let floorPlanShareError {
+                        Text(floorPlanShareError).font(.footnote).foregroundStyle(.red)
                     }
                 } else if let floorPlanError {
                     Text(floorPlanError).font(.footnote).foregroundStyle(.secondary)
@@ -292,7 +299,7 @@ struct ScanDetailView: View {
         printResult = nil
         printStage = "Starting…"
         let model = store.modelURL(for: scanID)
-        let safe = scan.name.components(separatedBy: CharacterSet(charactersIn: "/\\:?*\"<>|")).joined(separator: "-")
+        let safe = FileNames.safe(scan.name)
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("print-\(scanID.uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let output = dir.appendingPathComponent("\(safe.isEmpty ? "model" : safe).stl")
@@ -349,6 +356,17 @@ struct ScanDetailView: View {
                 exporting = false
                 exportError = "Export failed: \(error.localizedDescription)"
             }
+        }
+    }
+
+    private func shareFloorPlan(_ plan: FloorPlan, name: String) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("plan-\(scanID.uuidString)", isDirectory: true)
+        do {
+            shareItems = try FloorPlanExporter.export(plan, scanName: name, to: dir)
+            floorPlanShareError = nil
+            sharing = true
+        } catch {
+            floorPlanShareError = error.localizedDescription
         }
     }
 

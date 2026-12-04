@@ -111,7 +111,7 @@ final class ScanStore: ObservableObject {
     /// A copy of the model named after the scan, for sharing.
     func shareableModelURL(for id: UUID) -> URL? {
         guard let scan = scan(id), hasModel(id) else { return nil }
-        let safe = scan.name.components(separatedBy: CharacterSet(charactersIn: "/\\:?*\"<>|")).joined(separator: "-")
+        let safe = FileNames.safe(scan.name)
         let dir = fm.temporaryDirectory.appendingPathComponent(id.uuidString, isDirectory: true)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let dest = dir.appendingPathComponent("\(safe.isEmpty ? "model" : safe).usdz")

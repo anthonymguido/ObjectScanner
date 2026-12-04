@@ -124,6 +124,9 @@ gives it little to follow, so it can lose its place. Give it marks around the ob
    it's saved straight away. Tap **Finish** to open it.
 4. On the room's page: **View in 3D / AR** to look around it, **Share model** for the `.usdz`, and
    what it found (walls, doors, windows, openings, objects). **Cancel** during a scan discards it.
+5. **Floor plan**: the room seen from above, with wall lengths, doors, windows, openings and
+   furniture, plus the overall room size. **Share floor plan (PDF, PNG, CSV)** sends a printable
+   PDF, a PNG picture and a spreadsheet of every wall, door, window and object with its size.
 
 Tips: good, even light; open doors you want counted; move slowly and keep the camera about level.
 Glass walls, mirrors and very dark rooms confuse it.
@@ -131,6 +134,5 @@ Glass walls, mirrors and very dark rooms confuse it.
 ---
 
 ## Roadmap
-- **Room floor plan**: a 2D plan of a room scan with its dimensions, exported as PDF/PNG and CSV.
 - **Phase 2 – Live LiDAR mesh + camera color**: a "large object / furniture" mode that builds a
   mesh in real time, paints it with camera frames, and exports `.usdz` / `.obj`.
