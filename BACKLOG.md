@@ -54,7 +54,11 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    - [x] 5c2. Pack the usdz ourselves: ModelIO can't write `.usdz` on the CI simulator (the round-trip test skips),
      so write `.usdc` with ModelIO and store it in a zip with 64-byte-aligned data (the USDZ rule). Done when a
      packed file round-trips through ModelIO in a test that does not skip; CI green.
-   - 5d. Camera colour: sample captured frames per vertex, coloured OBJ / USDZ.
+   - 5d. Camera colour: sample captured frames per vertex, coloured OBJ / USDZ. Split into:
+     - [ ] 5d1. Pure `CameraSnapshot` (projection, pixel sampling, save/load) and `VertexColorer` (weighted per-vertex
+       colour from best-facing near views, which frames to keep) with tests on a synthetic camera.
+     - 5d2. Keep snapshots during the furniture scan (small RGB from `capturedImage`, scaled intrinsics), colour the
+       trimmed mesh, coloured OBJ and vertex-colour USDZ.
 
 6. [ ] **Quality passes.** Error handling and user-facing messages, accessibility labels, storage cleanup,
    README updates for every user-visible feature.
