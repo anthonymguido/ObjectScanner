@@ -1,6 +1,7 @@
 import SwiftUI
 import RealityKit
 import ARKit
+import CoreImage
 
 extension MeshPiece {
     /// Copies an ARMeshAnchor's geometry out of its Metal buffers.
@@ -42,6 +43,8 @@ final class LiveMeshController: NSObject, ObservableObject, ARSessionDelegate {
     private(set) var arView: ARView!
     private var faceCounts: [UUID: Int] = [:]
     private var running = false
+    /// Camera pictures kept for colouring the mesh.
+    let collector = SnapshotCollector()
 
     override init() {
         super.init()
@@ -56,6 +59,7 @@ final class LiveMeshController: NSObject, ObservableObject, ARSessionDelegate {
         config.sceneReconstruction = .mesh
         arView.debugOptions.insert(.showSceneUnderstanding)
         arView.session.delegate = self
+        collector.reset()
         arView.session.run(config, options: [.resetTracking, .removeExistingAnchors])
     }
 
@@ -78,6 +82,7 @@ final class LiveMeshController: NSObject, ObservableObject, ARSessionDelegate {
         phase = ok ? .saved : .failed(message ?? "Unknown error")
     }
 
+    nonisolated func session(_ session: ARSession, didUpdate frame: ARFrame) { collector.consider(frame) }
     nonisolated func session(_ session: ARSession, didAdd anchors: [ARAnchor]) { count(anchors) }
     nonisolated func session(_ session: ARSession, didUpdate anchors: [ARAnchor]) { count(anchors) }
 
@@ -180,10 +185,14 @@ struct FurnitureScanScreen: View {
 
     private func save() {
         let pieces = controller.finish()
+        let snapshots = controller.collector.snapshots
         let url = store.meshURL(for: scanID)
+        let snapshotsURL = store.snapshotsURL(for: scanID)
         Task {
             let result: (facts: MeshFacts?, error: String?) = await Task.detached(priority: .userInitiated) {
                 if pieces.isEmpty { return (nil, "no mesh was captured. Move slowly with the object in view.") }
+                // The pictures only add colour; the mesh is saved even if they can't be.
+                if !snapshots.isEmpty { try? VertexColorer.save(snapshots, to: snapshotsURL) }
                 do { return (try MeshScanOutcome.save(pieces, to: url), nil) } catch { return (nil, error.localizedDescription) }
             }.value
             store.mutate(scanID) { MeshScanOutcome.apply(to: &$0, facts: result.facts, error: result.error) }
@@ -195,5 +204,65 @@ struct FurnitureScanScreen: View {
         controller.stop()
         store.delete(id: scanID)
         dismiss()
+    }
+}
+
+/// Keeps small colour pictures from the camera while a furniture scan runs, for colouring the mesh later.
+/// Called on ARKit's delegate queue; the lock keeps it safe to read from the main actor.
+final class SnapshotCollector: @unchecked Sendable {
+    static let width = 256, height = 192
+    /// Seconds between checks, so most frames cost nothing.
+    static let interval: TimeInterval = 0.3
+
+    private let lock = NSLock()
+    private var kept: [CameraSnapshot] = []
+    private var lastCheck: TimeInterval = 0
+    private lazy var context = CIContext(options: [.cacheIntermediates: false])
+
+    var snapshots: [CameraSnapshot] {
+        lock.lock(); defer { lock.unlock() }
+        return kept
+    }
+
+    func reset() {
+        lock.lock(); defer { lock.unlock() }
+        kept = []
+        lastCheck = 0
+    }
+
+    func consider(_ frame: ARFrame) {
+        guard case .normal = frame.camera.trackingState else { return }
+        let transform = frame.camera.transform
+        let position = SIMD3(transform.columns.3.x, transform.columns.3.y, transform.columns.3.z)
+        let z = transform.columns.2
+        let forward = -SIMD3(z.x, z.y, z.z)
+        lock.lock()
+        let due = frame.timestamp - lastCheck >= Self.interval
+        if due { lastCheck = frame.timestamp }
+        let keep = due && VertexColorer.shouldKeep(position: position, forward: forward, kept: kept)
+        lock.unlock()
+        guard keep, let snapshot = makeSnapshot(frame) else { return }
+        lock.lock()
+        kept.append(snapshot)
+        lock.unlock()
+    }
+
+    private func makeSnapshot(_ frame: ARFrame) -> CameraSnapshot? {
+        let buffer = frame.capturedImage
+        let w = CVPixelBufferGetWidth(buffer), h = CVPixelBufferGetHeight(buffer)
+        guard w > 0, h > 0 else { return nil }
+        let sx = CGFloat(Self.width) / CGFloat(w), sy = CGFloat(Self.height) / CGFloat(h)
+        let image = CIImage(cvPixelBuffer: buffer).transformed(by: CGAffineTransform(scaleX: sx, y: sy))
+        var rgba = [UInt8](repeating: 0, count: Self.width * Self.height * 4)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        // Rows come out top first, matching the camera picture and the intrinsics.
+        context.render(image, toBitmap: &rgba, rowBytes: Self.width * 4,
+                       bounds: CGRect(x: 0, y: 0, width: Self.width, height: Self.height),
+                       format: .RGBA8, colorSpace: space)
+        let k = frame.camera.intrinsics
+        let s = VertexColorer.scaledIntrinsics(fx: k[0][0], fy: k[1][1], cx: k[2][0], cy: k[2][1],
+                                               from: (w, h), to: (Self.width, Self.height))
+        return CameraSnapshot(width: Self.width, height: Self.height, rgb: VertexColorer.rgb(fromRGBA: rgba),
+                              fx: s.fx, fy: s.fy, cx: s.cx, cy: s.cy, transform: frame.camera.transform)
     }
 }

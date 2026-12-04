@@ -121,3 +121,25 @@ enum VertexColorer {
         try PropertyListDecoder().decode([CameraSnapshot].self, from: Data(contentsOf: url))
     }
 }
+
+extension VertexColorer {
+    /// Camera intrinsics (pixels) for a picture scaled from `from` to `to` (width, height).
+    static func scaledIntrinsics(fx: Float, fy: Float, cx: Float, cy: Float,
+                                 from: (width: Int, height: Int), to: (width: Int, height: Int))
+        -> (fx: Float, fy: Float, cx: Float, cy: Float) {
+        guard from.width > 0, from.height > 0 else { return (fx, fy, cx, cy) }
+        let sx = Float(to.width) / Float(from.width), sy = Float(to.height) / Float(from.height)
+        return (fx * sx, fy * sy, cx * sx, cy * sy)
+    }
+
+    /// Drops every 4th byte (alpha) of an RGBA buffer.
+    static func rgb(fromRGBA rgba: [UInt8]) -> Data {
+        var out = Data(capacity: rgba.count / 4 * 3)
+        var i = 0
+        while i + 3 < rgba.count {
+            out.append(rgba[i]); out.append(rgba[i + 1]); out.append(rgba[i + 2])
+            i += 4
+        }
+        return out
+    }
+}

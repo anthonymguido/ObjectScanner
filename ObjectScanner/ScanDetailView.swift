@@ -152,12 +152,14 @@ struct ScanDetailView: View {
     private func trim() {
         let id = scanID
         let margin = Float(trimMarginCM) / 100
-        let urls = (mesh: store.meshURL(for: id), trimmed: store.trimmedMeshURL(for: id), model: store.modelURL(for: id))
+        let urls = (mesh: store.meshURL(for: id), trimmed: store.trimmedMeshURL(for: id), model: store.modelURL(for: id),
+                    snapshots: store.snapshotsURL(for: id))
         trimming = true
         Task {
             let outcome: (facts: MeshFacts?, modelError: String?, error: String?) = await Task.detached(priority: .userInitiated) {
                 do {
-                    let r = try FurnitureTrim.save(mesh: urls.mesh, margin: margin, trimmed: urls.trimmed, model: urls.model)
+                    let r = try FurnitureTrim.save(mesh: urls.mesh, margin: margin, trimmed: urls.trimmed, model: urls.model,
+                                                   snapshots: urls.snapshots)
                     return (r.facts, r.modelError, nil)
                 } catch {
                     return (nil, nil, error.localizedDescription)

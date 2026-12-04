@@ -108,10 +108,10 @@ enum MeshIO {
     /// Writes the mesh with ModelIO in the format of the file's extension (e.g. .usdz), grey, with smooth normals.
     /// Positions are written as they are (ARKit: metres, Y up, which is also USD's convention).
     /// When ModelIO can't write .usdz itself, it writes .usdc (or .usda) and the file is packed into a .usdz here.
-    static func writeModel(_ mesh: TriangleMesh, to url: URL) throws {
+    static func writeModel(_ mesh: TriangleMesh, colors: [SIMD3<Float>]? = nil, to url: URL) throws {
         let ext = url.pathExtension.lowercased()
         guard mesh.triangleCount > 0 else { throw LoadError.noGeometry }
-        let asset = makeAsset(mesh)
+        let asset = makeAsset(mesh, colors: colors)
         try? FileManager.default.removeItem(at: url)
         if ext == "usdz", !MDLAsset.canExportFileExtension("usdz") {
             guard let inner = usdzLayerExtension else { throw ExportError.unsupported(ext) }
@@ -132,22 +132,35 @@ enum MeshIO {
         ["usdc", "usda"].first { MDLAsset.canExportFileExtension($0) }
     }
 
-    private static func makeAsset(_ mesh: TriangleMesh) -> MDLAsset {
+    /// SIMD3<Float> is 16 bytes in memory; ModelIO wants 12.
+    private static func packed(_ v: [SIMD3<Float>]) -> Data {
+        var floats = [Float]()
+        floats.reserveCapacity(v.count * 3)
+        for p in v { floats += [p.x, p.y, p.z] }
+        return floats.withUnsafeBufferPointer { Data(buffer: $0) }
+    }
+
+    /// `colors` (one per vertex, 0–1) become a vertex colour attribute; without them the model is plain grey.
+    private static func makeAsset(_ mesh: TriangleMesh, colors: [SIMD3<Float>]? = nil) -> MDLAsset {
         let allocator = MDLMeshBufferDataAllocator()
-        // SIMD3<Float> is 16 bytes in memory; pack to 12.
-        var packed = [Float]()
-        packed.reserveCapacity(mesh.positions.count * 3)
-        for p in mesh.positions { packed += [p.x, p.y, p.z] }
-        let vbuf = allocator.newBuffer(with: packed.withUnsafeBufferPointer { Data(buffer: $0) }, type: .vertex)
+        let colors = colors?.count == mesh.positions.count ? colors : nil
+        var buffers = [allocator.newBuffer(with: packed(mesh.positions), type: .vertex)]
         let ibuf = allocator.newBuffer(with: mesh.indices.withUnsafeBufferPointer { Data(buffer: $0) }, type: .index)
         let material = MDLMaterial(name: "Mesh", scatteringFunction: MDLPhysicallyPlausibleScatteringFunction())
-        material.setProperty(MDLMaterialProperty(name: "baseColor", semantic: .baseColor, float3: SIMD3(0.75, 0.75, 0.75)))
+        if colors == nil {
+            material.setProperty(MDLMaterialProperty(name: "baseColor", semantic: .baseColor, float3: SIMD3(0.75, 0.75, 0.75)))
+        }
         let submesh = MDLSubmesh(indexBuffer: ibuf, indexCount: mesh.indices.count, indexType: .uInt32,
                                  geometryType: .triangles, material: material)
         let descriptor = MDLVertexDescriptor()
         descriptor.attributes[0] = MDLVertexAttribute(name: MDLVertexAttributePosition, format: .float3, offset: 0, bufferIndex: 0)
         descriptor.layouts[0] = MDLVertexBufferLayout(stride: 12)
-        let mdlMesh = MDLMesh(vertexBuffer: vbuf, vertexCount: mesh.positions.count, descriptor: descriptor, submeshes: [submesh])
+        if let colors {
+            buffers.append(allocator.newBuffer(with: packed(colors), type: .vertex))
+            descriptor.attributes[1] = MDLVertexAttribute(name: MDLVertexAttributeColor, format: .float3, offset: 0, bufferIndex: 1)
+            descriptor.layouts[1] = MDLVertexBufferLayout(stride: 12)
+        }
+        let mdlMesh = MDLMesh(vertexBuffers: buffers, vertexCount: mesh.positions.count, descriptor: descriptor, submeshes: [submesh])
         mdlMesh.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 0.6)
         let asset = MDLAsset()
         asset.add(mdlMesh)

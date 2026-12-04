@@ -76,6 +76,8 @@ final class ScanStore: ObservableObject {
     func meshURL(for id: UUID) -> URL { folder(for: id).appendingPathComponent("mesh.obj") }
     /// Furniture scans: the mesh trimmed to the furniture (OBJ). The 3D model made from it is model.usdz.
     func trimmedMeshURL(for id: UUID) -> URL { folder(for: id).appendingPathComponent("trimmed.obj") }
+    /// Furniture scans: small camera pictures kept during the scan, for colouring the trimmed mesh.
+    func snapshotsURL(for id: UUID) -> URL { folder(for: id).appendingPathComponent("snapshots.plist") }
     func hasMesh(_ id: UUID) -> Bool { fm.fileExists(atPath: meshURL(for: id).path) }
 
     /// True when the point cloud and poses for an export already exist.

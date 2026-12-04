@@ -89,13 +89,19 @@ extension FurnitureTrim {
 
     /// Trims the saved mesh, writes the trimmed OBJ and the 3D model, and returns the trimmed mesh's facts
     /// plus the model error if only the model couldn't be written (the OBJ is still good then).
-    static func save(mesh meshURL: URL, margin: Float, trimmed trimmedURL: URL, model modelURL: URL)
+    /// When camera snapshots were saved with the scan, both files get vertex colours from them.
+    static func save(mesh meshURL: URL, margin: Float, trimmed trimmedURL: URL, model modelURL: URL,
+                     snapshots snapshotsURL: URL? = nil)
         throws -> (facts: MeshFacts, modelError: String?) {
         let mesh = try MeshIO.loadTriangles(from: meshURL)
         guard let result = autoTrim(mesh, margin: margin) else { throw TrimError.nothingFound }
-        try LiveMesh.objText(result.mesh).write(to: trimmedURL, atomically: true, encoding: .utf8)
+        var colors: [SIMD3<Float>]?
+        if let snapshotsURL, let snapshots = try? VertexColorer.load(snapshotsURL), !snapshots.isEmpty {
+            colors = VertexColorer.colors(for: result.mesh, snapshots: snapshots)
+        }
+        try LiveMesh.objText(result.mesh, colors: colors).write(to: trimmedURL, atomically: true, encoding: .utf8)
         do {
-            try MeshIO.writeModel(result.mesh, to: modelURL)
+            try MeshIO.writeModel(result.mesh, colors: colors, to: modelURL)
             return (MeshFacts(mesh: result.mesh), nil)
         } catch {
             try? FileManager.default.removeItem(at: modelURL)
