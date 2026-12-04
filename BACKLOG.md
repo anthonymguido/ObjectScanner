@@ -24,7 +24,7 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    `RoomBuilder.capturedRoom(from:)` turns `CapturedRoomData` into the final room. Only camera permission is needed
    (`NSCameraUsageDescription` already in Info.plist). `RoomCaptureViewDelegate` inherits `NSCoding`.
    Split into pieces:
-   - 3a. `ScanKind.room`, `ScanStore.create(kind:)`, `roomDataURL` (room.json; the room's 3D model is model.usdz),
+   - [x] 3a. `ScanKind.room`, `ScanStore.create(kind:)`, `roomDataURL` (room.json; the room's 3D model is model.usdz),
      restart recovery for room scans (pure `ScanStore.recovered`, tested), list row shows "Room".
    - 3b. Room capture screen (`RoomCaptureView` in a `UIViewRepresentable`, Done/Cancel), `RoomBuilder` → export
      model.usdz + room.json, "New room scan" entry point guarded by `RoomCaptureSession.isSupported`.
