@@ -15,7 +15,7 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    - [x] 2d. `Reconstructor`: pull `tileBoxes` and result/note text out; `PrintExporter` floor detection and smoothing made internal and tested.
    Done when: each piece has tests and CI is green; the app's behaviour is unchanged.
 
-3. [ ] **Room mode with Apple RoomPlan.**
+3. [x] **Room mode with Apple RoomPlan.**
    New `ScanKind.room` in `Models.swift`; capture screen with `RoomCaptureView`/`RoomCaptureSession`; export the
    `CapturedRoom` to `.usdz` saved via `ScanStore`; show in list, detail and share. Guard with `RoomCaptureSession.isSupported`.
    Done when: CI green, room scans decode alongside old saves (test), and the phone checklist lists the on-device checks.
@@ -28,7 +28,7 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
      restart recovery for room scans (pure `ScanStore.recovered`, tested), list row shows "Room".
    - [x] 3b. Room capture screen (`RoomCaptureView` in a `UIViewRepresentable`, Done/Cancel), `RoomBuilder` → export
      model.usdz + room.json, "New room scan" entry point guarded by `RoomCaptureSession.isSupported`.
-   - 3c. Room scan detail page: view in AR / share model.usdz, room facts (counts of walls, doors, windows, objects);
+   - [x] 3c. Room scan detail page: view in AR / share model.usdz, room facts (counts of walls, doors, windows, objects);
      hide the photo/build/print/export sections that only apply to object scans. README section.
 
 4. [ ] **Room results.** 2D floor plan view (walls, doors, windows, openings from `CapturedRoom`), room dimensions,
