@@ -71,7 +71,7 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    Split into passes:
    - [x] 6a. Storage clean-up: share/export copies in tmp removed at launch and when a scan is deleted (tested).
    - [x] 6b. Accessibility labels for icon-only buttons, the floor plan and the live mesh screen.
-   - 6c. Error messages: no bare error text without context; failures to prepare a share are shown, not printed.
+   - [ ] 6c. Error messages: no bare error text without context; failures to prepare a share are shown, not printed.
    - 6d. README pass over every feature.
 
 ## Discovered

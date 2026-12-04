@@ -23,6 +23,8 @@ struct ScanDetailView: View {
     @State private var floorPlan: FloorPlan?
     @State private var floorPlanError: String?
     @State private var floorPlanShareError: String?
+    /// Shown in an alert when a file couldn't be prepared for the share sheet.
+    @State private var shareError: String?
     @State private var trimMarginCM = 5
     @State private var trimming = false
 
@@ -104,6 +106,11 @@ struct ScanDetailView: View {
                 ModelViewer(url: store.modelURL(for: scanID), title: scan.name)
             }
             .sheet(isPresented: $sharing) { ShareSheet(items: shareItems) }
+            .alert("Couldn't share", isPresented: Binding(get: { shareError != nil }, set: { if !$0 { shareError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(shareError ?? "")
+            }
             .confirmationDialog("Delete the photos?", isPresented: $confirmDeletePhotos, titleVisibility: .visible) {
                 Button("Delete photos", role: .destructive) { store.deletePhotos(for: scanID) }
             } message: {
@@ -162,7 +169,9 @@ struct ScanDetailView: View {
                                                    snapshots: urls.snapshots)
                     return (r.facts, r.modelError, nil)
                 } catch {
-                    return (nil, nil, error.localizedDescription)
+                    // Trim's own errors already say what to do; anything else gets context.
+                    return (nil, nil, error is FurnitureTrim.TrimError
+                            ? error.localizedDescription : UserMessage.failed("trim the scan", error))
                 }
             }.value
             store.mutate(id) { FurnitureTrim.apply(to: &$0, facts: outcome.facts, modelError: outcome.modelError, error: outcome.error) }
@@ -181,7 +190,7 @@ struct ScanDetailView: View {
             shareItems = [dest]
             sharing = true
         } catch {
-            print("Failed to prepare mesh for sharing: \(error)")
+            shareError = UserMessage.failed("prepare the mesh for sharing", error, hint: UserMessage.freeSpaceHint)
         }
     }
 
@@ -365,7 +374,10 @@ struct ScanDetailView: View {
     // MARK: Actions
 
     private func share() {
-        guard let url = store.shareableModelURL(for: scanID) else { return }
+        guard let url = store.shareableModelURL(for: scanID) else {
+            shareError = UserMessage.failed("prepare the model for sharing", hint: UserMessage.freeSpaceHint)
+            return
+        }
         shareItems = [url]
         sharing = true
     }
@@ -442,7 +454,7 @@ struct ScanDetailView: View {
             floorPlanShareError = nil
             sharing = true
         } catch {
-            floorPlanShareError = error.localizedDescription
+            floorPlanShareError = UserMessage.failed("make the floor plan files", error, hint: UserMessage.freeSpaceHint)
         }
     }
 
