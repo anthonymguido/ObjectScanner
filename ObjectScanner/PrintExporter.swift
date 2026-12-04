@@ -86,7 +86,7 @@ enum PrintExporter {
     // MARK: Table detection
 
     /// The table shows up as a large flat, upward-facing area low in the model.
-    private static func findFloor(_ mesh: TriangleMesh, lo: SIMD3<Float>, hi: SIMD3<Float>) -> (y: Float, found: Bool) {
+    static func findFloor(_ mesh: TriangleMesh, lo: SIMD3<Float>, hi: SIMD3<Float>) -> (y: Float, found: Bool) {
         let height = hi.y - lo.y
         guard height > 0 else { return (lo.y, false) }
         let bins = 200
@@ -116,7 +116,7 @@ enum PrintExporter {
     // MARK: Smoothing
 
     /// Taubin smoothing: smooths the voxel steps without shrinking the model.
-    private static func taubinSmooth(_ mesh: inout TriangleMesh, iterations: Int) {
+    static func taubinSmooth(_ mesh: inout TriangleMesh, iterations: Int) {
         let n = mesh.positions.count
         var neighbors = [[UInt32]](repeating: [], count: n)
         for t in 0..<mesh.triangleCount {

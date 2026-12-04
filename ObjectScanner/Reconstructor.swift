@@ -149,25 +149,31 @@ final class Reconstructor: ObservableObject {
 
             // 3. Compare triangle counts.
             stage = "Tiled test: counting triangles…"
-            let counts = urls.map { MeshIO.triangleCount(of: $0) }
-            let total = counts.compactMap { $0 }.reduce(0, +)
-            let normal = MeshIO.triangleCount(of: modelURL)
-            let size = box.max - box.min
-            var lines = [String(format: "Tiled test (object %.0f × %.0f × %.0f cm):", size.x * 100, size.y * 100, size.z * 100)]
-            lines.append("Normal model: \(normal.map { "\($0.formatted()) triangles" } ?? "not built")")
-            lines.append("8 pieces: " + counts.map { $0.map { $0.formatted() } ?? "–" }.joined(separator: ", "))
-            lines.append("Pieces total: \(total.formatted()) triangles" +
-                         (normal.map { $0 > 0 ? String(format: " (%.1f× the normal model)", Double(total) / Double($0)) : "" } ?? ""))
-            if !errors.isEmpty { lines.append("Errors: " + Set(errors).joined(separator: "; ")) }
-            return lines.joined(separator: "\n")
+            return Self.tiledTestNote(objectSize: box.max - box.min,
+                                      normalTriangles: MeshIO.triangleCount(of: modelURL),
+                                      pieceTriangles: urls.map { MeshIO.triangleCount(of: $0) },
+                                      errors: errors)
         } catch {
             session = nil
             return "Tiled test failed: \(error.localizedDescription)"
         }
     }
 
+    /// The tiled test's result, shown as the scan's build note. Sizes in metres; nil counts = file missing.
+    static func tiledTestNote(objectSize size: SIMD3<Float>, normalTriangles normal: Int?,
+                              pieceTriangles counts: [Int?], errors: [String]) -> String {
+        let total = counts.compactMap { $0 }.reduce(0, +)
+        var lines = [String(format: "Tiled test (object %.0f × %.0f × %.0f cm):", size.x * 100, size.y * 100, size.z * 100)]
+        lines.append("Normal model: \(normal.map { "\($0.formatted()) triangles" } ?? "not built")")
+        lines.append("8 pieces: " + counts.map { $0.map { $0.formatted() } ?? "–" }.joined(separator: ", "))
+        lines.append("Pieces total: \(total.formatted()) triangles" +
+                     (normal.map { $0 > 0 ? String(format: " (%.1f× the normal model)", Double(total) / Double($0)) : "" } ?? ""))
+        if !errors.isEmpty { lines.append("Errors: " + Set(errors).joined(separator: "; ")) }
+        return lines.joined(separator: "\n")
+    }
+
     /// Splits a box into divisions³ pieces, each grown by `overlap` (a share of the piece size) on every side.
-    private static func tileBoxes(_ box: BoundingBox, divisions: Int, overlap: Float) -> [BoundingBox] {
+    static func tileBoxes(_ box: BoundingBox, divisions: Int, overlap: Float) -> [BoundingBox] {
         let step = (box.max - box.min) / Float(divisions)
         let pad = step * overlap
         var result: [BoundingBox] = []
@@ -308,21 +314,29 @@ final class Reconstructor: ObservableObject {
     // MARK: Finishing
 
     private func finishModel(_ scanID: UUID, store: ScanStore, result: RunResult, qualityUsed: String) {
-        let ok = store.hasModel(scanID) && !result.cancelled
+        let modelExists = store.hasModel(scanID)
+        let hasPhotos = !store.imageFiles(for: scanID).isEmpty
         store.mutate(scanID) {
-            if ok {
-                $0.status = .ready
-                $0.errorMessage = nil
-                $0.builtQuality = qualityUsed
-                $0.buildNote = nil
-            } else {
-                $0.status = store.imageFiles(for: scanID).isEmpty ? .failed : .captured
-                $0.errorMessage = result.cancelled
-                    ? "Model build was cancelled."
-                    : "Model build failed: \(result.modelFailure ?? "no model was produced.")"
-            }
+            Self.applyBuildResult(to: &$0, modelExists: modelExists, cancelled: result.cancelled,
+                                  failure: result.modelFailure, hasPhotos: hasPhotos, qualityUsed: qualityUsed)
         }
         reset()
+    }
+
+    /// How a finished (or cancelled / failed) model build changes the scan's record.
+    static func applyBuildResult(to scan: inout Scan, modelExists: Bool, cancelled: Bool, failure: String?,
+                                 hasPhotos: Bool, qualityUsed: String) {
+        if modelExists && !cancelled {
+            scan.status = .ready
+            scan.errorMessage = nil
+            scan.builtQuality = qualityUsed
+            scan.buildNote = nil
+        } else {
+            scan.status = hasPhotos ? .captured : .failed
+            scan.errorMessage = cancelled
+                ? "Model build was cancelled."
+                : "Model build failed: \(failure ?? "no model was produced.")"
+        }
     }
 
     private func finishExportData(_ scanID: UUID, store: ScanStore, result: RunResult) {
