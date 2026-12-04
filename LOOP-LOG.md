@@ -17,3 +17,4 @@ One line per iteration: date | backlog item | commit | CI result | notes
 2026-12-04 | 5b Furniture live mesh screen | 8408f4d + 0fa4942 | green on 2nd try (169 tests) | 1st try: tests needed @MainActor; mesh scan unverified on device
 2026-12-04 | 5c Furniture trim + usdz | f4c49b3 | green (180 tests, 1 skipped) | usdz round-trip skipped: ModelIO cannot write .usdz on simulator; added 5c2 to pack usdz ourselves
 2026-12-04 | 5c2 Pack usdz ourselves | f6688bc | green (186 tests, 0 skipped) | usdc packed into aligned zip loads back via ModelIO; fixed 4 lost string interpolations from 5b/5c
+2026-12-04 | 5d1 Vertex colours from snapshots | 86b3dec | green (194 tests) | 5d split into 5d1/5d2; nothing user-visible yet
