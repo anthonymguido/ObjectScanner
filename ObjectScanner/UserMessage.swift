@@ -11,7 +11,7 @@ enum UserMessage {
         if let reason = error.map(reasonText), !reason.isEmpty {
             text += ": " + reason
         }
-        if !text.hasSuffix(".") { text += "." }
+        if let last = text.last, !".!?".contains(last) { text += "." }
         if let hint, !hint.isEmpty { text += " " + hint }
         return text
     }
