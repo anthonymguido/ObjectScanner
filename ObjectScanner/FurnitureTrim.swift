@@ -101,7 +101,12 @@ extension FurnitureTrim {
         }
         try LiveMesh.objText(result.mesh, colors: colors).write(to: trimmedURL, atomically: true, encoding: .utf8)
         do {
-            try MeshIO.writeModel(result.mesh, colors: colors, to: modelURL)
+            // ModelIO's USD writer drops vertex colours, so coloured models are baked into a texture by hand.
+            if let colors, modelURL.pathExtension.lowercased() == "usdz" {
+                try TexturedUSDZ.write(result.mesh, colors: colors, to: modelURL)
+            } else {
+                try MeshIO.writeModel(result.mesh, to: modelURL)
+            }
             return (MeshFacts(mesh: result.mesh), nil)
         } catch {
             try? FileManager.default.removeItem(at: modelURL)

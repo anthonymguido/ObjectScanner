@@ -147,9 +147,9 @@ Glass walls, mirrors and very dark rooms confuse it.
    If parts get cut off, raise **Extra room around it** and **Trim again**. The full mesh is kept.
 
 While you scan, the app keeps up to 40 small camera pictures (about 6 MB). Trimming uses them to
-colour the furniture: the trimmed `.obj` gets vertex colours and the `.usdz` is coloured too. The
-colour is per corner of the mesh, so it is blotchy rather than a sharp texture, and spots no picture
-saw stay grey. Furniture pushed against a wall may keep a piece of that wall.
+colour the furniture: the trimmed `.obj` gets vertex colours, and the `.usdz` (View in 3D / AR,
+Share model) gets them baked into a texture. The colour is per corner of the mesh, so it is blotchy
+rather than a sharp photo texture, and spots no picture saw stay grey. Furniture pushed against a wall may keep a piece of that wall.
 
 ---
 

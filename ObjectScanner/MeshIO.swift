@@ -147,9 +147,8 @@ enum MeshIO {
         var buffers = [allocator.newBuffer(with: packed(mesh.positions), type: .vertex)]
         let ibuf = allocator.newBuffer(with: mesh.indices.withUnsafeBufferPointer { Data(buffer: $0) }, type: .index)
         let material = MDLMaterial(name: "Mesh", scatteringFunction: MDLPhysicallyPlausibleScatteringFunction())
-        if colors == nil {
-            material.setProperty(MDLMaterialProperty(name: "baseColor", semantic: .baseColor, float3: SIMD3(0.75, 0.75, 0.75)))
-        }
+        // Grey even with colours: ModelIO's USD writer drops vertex colours (see TexturedUSDZ for coloured models).
+        material.setProperty(MDLMaterialProperty(name: "baseColor", semantic: .baseColor, float3: SIMD3(0.75, 0.75, 0.75)))
         let submesh = MDLSubmesh(indexBuffer: ibuf, indexCount: mesh.indices.count, indexType: .uInt32,
                                  geometryType: .triangles, material: material)
         let descriptor = MDLVertexDescriptor()
