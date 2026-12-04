@@ -48,7 +48,7 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    Split into pieces:
    - [x] 5a. Pure `LiveMesh` (merge `MeshPiece`s to world space, weld seams, crop to a box above the floor, area,
      OBJ text with optional vertex colours) with tests, round-tripped through ModelIO.
-   - 5b. Live scanning screen: `ARWorldTrackingConfiguration.sceneReconstruction = .mesh` on LiDAR devices,
+   - [x] 5b. Live scanning screen: `ARWorldTrackingConfiguration.sceneReconstruction = .mesh` on LiDAR devices,
      mesh shown as it grows, Done saves pieces; new scan kind "Furniture" in the + menu.
    - 5c. Crop box around the furniture, export `.obj` and `.usdz` (ModelIO), view in 3D / share.
    - 5d. Camera colour: sample captured frames per vertex, coloured OBJ / USDZ.
