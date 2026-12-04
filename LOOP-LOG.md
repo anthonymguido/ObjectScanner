@@ -23,3 +23,4 @@ One line per iteration: date | backlog item | commit | CI result | notes
 2026-12-04 | 6a Temp share/export clean-up | a65067a | green (210 tests) | item 6 split into 6a-6d
 2026-12-04 | 6b VoiceOver labels | ef078d4 | green (212 tests) | floor plan summary, rows combined, thumbnails hidden; unverified with VoiceOver
 2026-12-04 | 6c Share failure messages | d5f575b + 6a09d42 | green on 2nd try (217 tests) | 1st try: extra full stop after ?; alerts unverified on device
+2026-12-04 | 6d README pass | 86ee635 | green (217 tests) | item 6 done; backlog empty -> loop stopped
