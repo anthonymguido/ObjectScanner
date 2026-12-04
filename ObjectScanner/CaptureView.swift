@@ -53,7 +53,7 @@ final class CaptureModel: ObservableObject {
 
     var trackingNormal: Bool { tracking == "normal" }
     /// True when the photo count is close to Apple's per-scan limit.
-    var nearPhotoLimit: Bool { maxShots > 0 && Double(shots) >= Double(maxShots) * photoLimitWarning }
+    var nearPhotoLimit: Bool { CapturePolicy.nearPhotoLimit(shots: shots, maxShots: maxShots) }
 
     private var timer: Timer?
     private var hintChangedAt = Date.distantPast
@@ -62,18 +62,7 @@ final class CaptureModel: ObservableObject {
     private var lastExtraShot = Date.distantPast
     private let motion = CMMotionManager()
     private var lastMotionTimestamp: TimeInterval?
-
-    /// Minimum time a hint stays on screen, so it doesn't flicker.
-    private let hintHold: TimeInterval = 1.5
-    /// Boost tuning comes from the photo rate: turn at least this far, and wait at least this long, between extra photos.
-    private var boostMinDegrees: Double { AppSettings.boostDegrees(rate: photoRate) }
-    private var boostMinInterval: TimeInterval { AppSettings.boostInterval(rate: photoRate) }
-    /// Stop boosting at this share of the photo limit, leaving room for Apple's own shots.
-    private let boostCeiling = 0.9
-    /// Warn at this share of the photo limit.
-    private let photoLimitWarning = 0.8
-    /// Don't add photos while one of these warnings is showing.
-    private let boostBlockers: Set<String> = ["movingTooFast", "outOfFieldOfView", "objectNotDetected", "environmentTooDark"]
+    // Timing, limits and hint rules live in CapturePolicy (tested); this class feeds it live values.
 
     func start(imagesDirectory: URL, checkpointDirectory: URL) {
         guard session == nil else { return }
@@ -149,11 +138,10 @@ final class CaptureModel: ObservableObject {
     private func accumulate(_ data: CMDeviceMotion) {
         defer { lastMotionTimestamp = data.timestamp }
         guard let last = lastMotionTimestamp else { return }
-        let dt = data.timestamp - last
-        guard dt > 0, dt < 0.5 else { return }
         let r = data.rotationRate
-        let radiansPerSecond = (r.x * r.x + r.y * r.y + r.z * r.z).squareRoot()
-        degreesSinceShot += radiansPerSecond * dt * 180 / .pi
+        guard let turned = CapturePolicy.degreesTurned(rotationRate: SIMD3(r.x, r.y, r.z),
+                                                       dt: data.timestamp - last) else { return }
+        degreesSinceShot += turned
         // Checked here too (30 times a second), so the 0.2 s poll doesn't cap high photo rates.
         boostIfUseful()
     }
@@ -179,46 +167,45 @@ final class CaptureModel: ObservableObject {
         if s.canRequestImageCapture != canShoot { canShoot = s.canRequestImageCapture }
 
         if Date() >= ignorePassUntil {
-            let done = s.userCompletedScanPass
-            if done && !passCompleted { completedPasses += 1 }
-            if done != passCompleted { passCompleted = done }
+            let next = CapturePolicy.updatePass(sessionSaysDone: s.userCompletedScanPass,
+                                                passCompleted: passCompleted, completedPasses: completedPasses)
+            if next.completedPasses != completedPasses { completedPasses = next.completedPasses }
+            if next.passCompleted != passCompleted { passCompleted = next.passCompleted }
         }
 
         let names = s.feedback.map { String(describing: $0) }.sorted()
         if names != feedbackNames { feedbackNames = names }
         let raw = String(describing: s.cameraTracking)
         if raw != trackingRaw { trackingRaw = raw }
-        let t = Self.trackingName(s.cameraTracking)
+        // Read as text, like the feedback, so the exact case names on each iOS version don't matter.
+        let t = CapturePolicy.trackingName(from: raw)
         if t != tracking { tracking = t }
         updateHint()
         boostIfUseful()
     }
 
     private func boostIfUseful() {
-        guard boostEnabled, phase == .capturing, !passCompleted, trackingNormal else { return }
-        // Read live: the polled copy can be up to 0.2 s old.
-        guard let s = session, s.canRequestImageCapture else { return }
-        guard degreesSinceShot >= boostMinDegrees,
-              Date().timeIntervalSince(lastExtraShot) >= boostMinInterval else { return }
-        guard maxShots == 0 || Double(shots) < Double(maxShots) * boostCeiling else { return }
-        guard !feedbackNames.contains(where: { boostBlockers.contains($0) }) else { return }
-        shoot()
+        guard boostEnabled, phase == .capturing, let s = session else { return }
+        let state = CapturePolicy.BoostState(
+            enabled: boostEnabled, capturing: true, passCompleted: passCompleted, trackingNormal: trackingNormal,
+            canShoot: s.canRequestImageCapture,   // read live: the polled copy can be up to 0.2 s old
+            degreesSinceShot: degreesSinceShot, secondsSinceShot: Date().timeIntervalSince(lastExtraShot),
+            photoRate: photoRate, shots: shots, maxShots: maxShots, feedbackNames: feedbackNames)
+        if CapturePolicy.shouldBoost(state) { shoot() }
     }
 
     private func updateHint() {
-        let capturing = phase == .capturing && !passCompleted
-        let desired = GuidanceText.topHint(for: feedbackNames,
-                                           tracking: phase == .initializing ? "normal" : tracking,
-                                           nearPhotoLimit: capturing && nearPhotoLimit)
-        guard desired != hint else { return }
-        // A new warning replaces "all good" right away; otherwise hold the current hint a moment.
-        if hint == nil || Date().timeIntervalSince(hintChangedAt) >= hintHold {
-            withAnimation(.easeInOut(duration: 0.2)) { hint = desired }
-            hintChangedAt = Date()
-        }
+        let desired = CapturePolicy.desiredHint(feedbackNames: feedbackNames, tracking: tracking,
+                                                initializing: phase == .initializing,
+                                                capturingPass: phase == .capturing && !passCompleted,
+                                                nearPhotoLimit: nearPhotoLimit)
+        guard CapturePolicy.shouldReplaceHint(current: hint, desired: desired,
+                                              secondsSinceChange: Date().timeIntervalSince(hintChangedAt)) else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { hint = desired }
+        hintChangedAt = Date()
     }
 
-    private static func phase(for state: ObjectCaptureSession.CaptureState) -> Phase {
+    static func phase(for state: ObjectCaptureSession.CaptureState) -> Phase {
         switch state {
         case .initializing: return .initializing
         case .ready: return .ready
@@ -229,17 +216,6 @@ final class CaptureModel: ObservableObject {
         case .failed(let error): return .failed(error.localizedDescription)
         @unknown default: return .initializing
         }
-    }
-
-    /// Read as text, like the feedback, so the exact case names on each iOS version don't matter.
-    private static func trackingName(_ state: ObjectCaptureSession.Tracking) -> String {
-        let text = String(describing: state)
-        for name in ["insufficientFeatures", "excessiveMotion", "relocalizing", "initializing", "notAvailable"]
-        where text.localizedCaseInsensitiveContains(name) {
-            return name
-        }
-        if text.localizedCaseInsensitiveContains("normal") { return "normal" }
-        return "limited"
     }
 }
 
