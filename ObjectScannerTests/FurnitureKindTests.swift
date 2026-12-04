@@ -2,6 +2,7 @@ import XCTest
 import simd
 @testable import ObjectScanner
 
+@MainActor
 final class FurnitureKindTests: XCTestCase {
 
     func testFurnitureKind() {
