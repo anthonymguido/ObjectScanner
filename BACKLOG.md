@@ -34,6 +34,13 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
 4. [ ] **Room results.** 2D floor plan view (walls, doors, windows, openings from `CapturedRoom`), room dimensions,
    floor plan PDF/PNG export and a dimensions CSV.
    Done when: plan geometry and CSV are pure functions with tests; CI green.
+   Docs checked 2026-12-04: `CapturedRoom.Surface`/`Object` have `transform` (simd_float4x4) and `dimensions`
+   (simd_float3; surfaces: width × height); `polygonCorners` (iOS 17) is in local plane coordinates.
+   Split into pieces:
+   - 4a. Pure `FloorPlan` (segments along each surface's width, object boxes, bounds, size, wall height,
+     alignment/normalize, CSV) with tests; `FloorPlanItems` adapter from `CapturedRoom` / room.json.
+   - 4b. Floor plan drawing (SwiftUI `Canvas`) on the room page with the dimensions line.
+   - 4c. Export: floor plan PDF and PNG, dimensions CSV, via the share sheet.
 
 5. [ ] **Furniture mode (README roadmap Phase 2).** Live LiDAR scene mesh
    (`ARWorldTrackingConfiguration.sceneReconstruction`) exported to `.usdz`/`.obj` via `MeshIO`.
