@@ -57,8 +57,13 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    - 5d. Camera colour: sample captured frames per vertex, coloured OBJ / USDZ. Split into:
      - [x] 5d1. Pure `CameraSnapshot` (projection, pixel sampling, save/load) and `VertexColorer` (weighted per-vertex
        colour from best-facing near views, which frames to keep) with tests on a synthetic camera.
-     - 5d2. Keep snapshots during the furniture scan (small RGB from `capturedImage`, scaled intrinsics), colour the
+     - [x] 5d2. Keep snapshots during the furniture scan (small RGB from `capturedImage`, scaled intrinsics), colour the
        trimmed mesh, coloured OBJ and vertex-colour USDZ.
+     - [ ] 5d3. Coloured USDZ: ModelIO's USD writer drops vertex colours (CI: "not kept"), so the model in AR
+       is uncoloured. Bake the vertex colours into a texture atlas (each triangle gets a small cell, UVs into it),
+       write a `.usda` by hand (mesh, UVs, UsdPreviewSurface with a UsdUVTexture) and pack it with the PNG via
+       UsdzPacker. Keep the grey base colour when there are no colours. Done when a coloured usdz loads back with
+       its texture in a test; CI green.
 
 6. [ ] **Quality passes.** Error handling and user-facing messages, accessibility labels, storage cleanup,
    README updates for every user-visible feature.
