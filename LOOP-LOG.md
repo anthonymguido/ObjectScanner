@@ -20,3 +20,4 @@ One line per iteration: date | backlog item | commit | CI result | notes
 2026-12-04 | 5d1 Vertex colours from snapshots | 86b3dec | green (194 tests) | 5d split into 5d1/5d2; nothing user-visible yet
 2026-12-04 | 5d2 Colour trimmed furniture | 91813eb | green (199 tests) | OBJ coloured; usdz vertex colours NOT kept by ModelIO USD writer -> added 5d3 texture bake
 2026-12-04 | 5d3 Coloured usdz via baked texture | bb17845 | green (207 tests) | ModelIO resolves baseColor to usdz[texture.png]; item 5 done; AR colour unverified on device
+2026-12-04 | 6a Temp share/export clean-up | a65067a | green (210 tests) | item 6 split into 6a-6d
