@@ -96,6 +96,43 @@ enum MeshIO {
         try data.write(to: url, options: .atomic)
     }
 
+    enum ExportError: LocalizedError {
+        case unsupported(String)
+        var errorDescription: String? {
+            switch self {
+            case .unsupported(let ext): return "This version of iOS can't save .(ext) files."
+            }
+        }
+    }
+
+    /// Writes the mesh with ModelIO in the format of the file's extension (e.g. .usdz), grey, with smooth normals.
+    /// Positions are written as they are (ARKit: metres, Y up, which is also USD's convention).
+    static func writeModel(_ mesh: TriangleMesh, to url: URL) throws {
+        let ext = url.pathExtension.lowercased()
+        guard MDLAsset.canExportFileExtension(ext) else { throw ExportError.unsupported(ext) }
+        guard mesh.triangleCount > 0 else { throw LoadError.noGeometry }
+        let allocator = MDLMeshBufferDataAllocator()
+        // SIMD3<Float> is 16 bytes in memory; pack to 12.
+        var packed = [Float]()
+        packed.reserveCapacity(mesh.positions.count * 3)
+        for p in mesh.positions { packed += [p.x, p.y, p.z] }
+        let vbuf = allocator.newBuffer(with: packed.withUnsafeBufferPointer { Data(buffer: $0) }, type: .vertex)
+        let ibuf = allocator.newBuffer(with: mesh.indices.withUnsafeBufferPointer { Data(buffer: $0) }, type: .index)
+        let material = MDLMaterial(name: "Mesh", scatteringFunction: MDLPhysicallyPlausibleScatteringFunction())
+        material.setProperty(MDLMaterialProperty(name: "baseColor", semantic: .baseColor, float3: SIMD3(0.75, 0.75, 0.75)))
+        let submesh = MDLSubmesh(indexBuffer: ibuf, indexCount: mesh.indices.count, indexType: .uInt32,
+                                 geometryType: .triangles, material: material)
+        let descriptor = MDLVertexDescriptor()
+        descriptor.attributes[0] = MDLVertexAttribute(name: MDLVertexAttributePosition, format: .float3, offset: 0, bufferIndex: 0)
+        descriptor.layouts[0] = MDLVertexBufferLayout(stride: 12)
+        let mdlMesh = MDLMesh(vertexBuffer: vbuf, vertexCount: mesh.positions.count, descriptor: descriptor, submeshes: [submesh])
+        mdlMesh.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 0.6)
+        let asset = MDLAsset()
+        asset.add(mdlMesh)
+        try? FileManager.default.removeItem(at: url)
+        try asset.export(to: url)
+    }
+
     private static func appendLE<T: FixedWidthInteger>(_ value: T, to data: inout Data) {
         withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
     }

@@ -85,6 +85,8 @@ struct Scan: Identifiable, Codable, Hashable {
     var roomFacts: RoomFacts?
     /// Furniture scans: size and detail of the saved mesh.
     var meshFacts: MeshFacts?
+    /// Furniture scans: the mesh after trimming to the furniture.
+    var trimFacts: MeshFacts?
 
     init(name: String) {
         self.name = name
@@ -106,5 +108,6 @@ struct Scan: Identifiable, Codable, Hashable {
         buildNote = try c.decodeIfPresent(String.self, forKey: .buildNote)
         roomFacts = try? c.decodeIfPresent(RoomFacts.self, forKey: .roomFacts)
         meshFacts = try? c.decodeIfPresent(MeshFacts.self, forKey: .meshFacts)
+        trimFacts = try? c.decodeIfPresent(MeshFacts.self, forKey: .trimFacts)
     }
 }

@@ -15,6 +15,7 @@ enum FileNames {
 
     /// A furniture scan's mesh, e.g. "Sofa mesh.obj".
     static func mesh(_ scanName: String) -> String { base(scanName, fallback: "Furniture") + " mesh.obj" }
+    static func trimmedMesh(_ scanName: String) -> String { base(scanName, fallback: "Furniture") + " trimmed.obj" }
 
     /// The three floor plan files for a room scan, e.g. "Kitchen floor plan.pdf".
     static func floorPlan(_ scanName: String) -> (pdf: String, png: String, csv: String) {

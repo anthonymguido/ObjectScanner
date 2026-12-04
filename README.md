@@ -141,12 +141,14 @@ Glass walls, mirrors and very dark rooms confuse it.
    The mesh appears over the camera picture as the LiDAR scanner sees it; the triangle count goes up.
 3. Tap **Done**. The mesh is saved straight away; tap **Finish** to open the scan.
 4. On its page: its size (width × height × depth) and detail, and **Share mesh (.obj)**.
+5. **Trim to the furniture** removes the floor and anything not touching the furniture (walls,
+   clutter), shows the trimmed size, and makes a `.usdz` model: **View in 3D / AR** and **Share model**
+   then work like for object scans, and **Share trimmed mesh (.obj)** gives the trimmed OBJ.
+   If parts get cut off, raise **Extra room around it** and **Trim again**. The full mesh is kept.
 
-For now the mesh has no colour and includes whatever was around the furniture (floor, walls).
-Trimming, colour and viewing it in 3D / AR are on the way.
+The mesh has no colour yet. Furniture pushed against a wall may keep a piece of that wall.
 
 ---
 
 ## Roadmap
-- **Furniture mode, next steps**: trim the mesh to the furniture, `.usdz` export with View in 3D / AR,
-  and colour from the camera.
+- **Furniture mode, next step**: colour from the camera.

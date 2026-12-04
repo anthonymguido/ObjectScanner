@@ -23,6 +23,8 @@ struct ScanDetailView: View {
     @State private var floorPlan: FloorPlan?
     @State private var floorPlanError: String?
     @State private var floorPlanShareError: String?
+    @State private var trimMarginCM = 5
+    @State private var trimming = false
 
     private var scan: Scan? { store.scan(scanID) }
     private var isBuildingThis: Bool { reconstructor.activeScanID == scanID }
@@ -118,24 +120,62 @@ struct ScanDetailView: View {
     private func meshSection(_ scan: Scan) -> some View {
         if sections(scan).mesh {
             Section {
+                if let trimmed = scan.trimFacts {
+                    LabeledContent("Trimmed size", value: trimmed.sizeText)
+                    LabeledContent("Trimmed detail", value: trimmed.detailText)
+                }
+                Stepper("Extra room around it: (trimMarginCM) cm", value: $trimMarginCM, in: 0...30, step: 5)
+                    .disabled(trimming)
+                if trimming {
+                    HStack { ProgressView(); Text("Trimming…").foregroundStyle(.secondary) }
+                } else {
+                    Button { trim() } label: {
+                        Label(scan.trimFacts == nil ? "Trim to the furniture" : "Trim again", systemImage: "scissors")
+                    }
+                }
+                if scan.trimFacts != nil, FileManager.default.fileExists(atPath: store.trimmedMeshURL(for: scanID).path) {
+                    Button { shareMesh(name: scan.name, trimmed: true) } label: {
+                        Label("Share trimmed mesh (.obj)", systemImage: "square.and.arrow.up")
+                    }
+                }
                 Button { shareMesh(name: scan.name) } label: {
                     Label("Share mesh (.obj)", systemImage: "square.and.arrow.up")
                 }
             } header: {
                 Text("Live mesh")
             } footer: {
-                Text("The raw LiDAR mesh in metres, without colour. It includes whatever was around the furniture; open it in Blender or another 3D app to trim it.")
+                Text("Trimming removes the floor and anything not touching the furniture, then makes a 3D model you can view in AR. Add extra room if parts of it get cut off. The full mesh is kept.")
             }
         }
     }
 
-    private func shareMesh(name: String) {
+    private func trim() {
+        let id = scanID
+        let margin = Float(trimMarginCM) / 100
+        let urls = (mesh: store.meshURL(for: id), trimmed: store.trimmedMeshURL(for: id), model: store.modelURL(for: id))
+        trimming = true
+        Task {
+            let outcome: (facts: MeshFacts?, modelError: String?, error: String?) = await Task.detached(priority: .userInitiated) {
+                do {
+                    let r = try FurnitureTrim.save(mesh: urls.mesh, margin: margin, trimmed: urls.trimmed, model: urls.model)
+                    return (r.facts, r.modelError, nil)
+                } catch {
+                    return (nil, nil, error.localizedDescription)
+                }
+            }.value
+            store.mutate(id) { FurnitureTrim.apply(to: &$0, facts: outcome.facts, modelError: outcome.modelError, error: outcome.error) }
+            trimming = false
+            refreshSize()
+        }
+    }
+
+    private func shareMesh(name: String, trimmed: Bool = false) {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("mesh-(scanID.uuidString)", isDirectory: true)
-        let dest = dir.appendingPathComponent(FileNames.mesh(name))
+        let dest = dir.appendingPathComponent(trimmed ? FileNames.trimmedMesh(name) : FileNames.mesh(name))
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: dest)
-            try FileManager.default.copyItem(at: store.meshURL(for: scanID), to: dest)
+            try FileManager.default.copyItem(at: trimmed ? store.trimmedMeshURL(for: scanID) : store.meshURL(for: scanID), to: dest)
             shareItems = [dest]
             sharing = true
         } catch {
