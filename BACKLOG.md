@@ -42,7 +42,7 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    - [x] 4b. Floor plan drawing (SwiftUI `Canvas`) on the room page with the dimensions line.
    - [x] 4c. Export: floor plan PDF and PNG, dimensions CSV, via the share sheet.
 
-5. [ ] **Furniture mode (README roadmap Phase 2).** Live LiDAR scene mesh
+5. [x] **Furniture mode (README roadmap Phase 2).** Live LiDAR scene mesh
    (`ARWorldTrackingConfiguration.sceneReconstruction`) exported to `.usdz`/`.obj` via `MeshIO`.
    Done when: mesh conversion/export is tested; CI green.
    Split into pieces:
@@ -54,12 +54,12 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    - [x] 5c2. Pack the usdz ourselves: ModelIO can't write `.usdz` on the CI simulator (the round-trip test skips),
      so write `.usdc` with ModelIO and store it in a zip with 64-byte-aligned data (the USDZ rule). Done when a
      packed file round-trips through ModelIO in a test that does not skip; CI green.
-   - 5d. Camera colour: sample captured frames per vertex, coloured OBJ / USDZ. Split into:
+   - [x] 5d. Camera colour: sample captured frames per vertex, coloured OBJ / USDZ. Split into:
      - [x] 5d1. Pure `CameraSnapshot` (projection, pixel sampling, save/load) and `VertexColorer` (weighted per-vertex
        colour from best-facing near views, which frames to keep) with tests on a synthetic camera.
      - [x] 5d2. Keep snapshots during the furniture scan (small RGB from `capturedImage`, scaled intrinsics), colour the
        trimmed mesh, coloured OBJ and vertex-colour USDZ.
-     - [ ] 5d3. Coloured USDZ: ModelIO's USD writer drops vertex colours (CI: "not kept"), so the model in AR
+     - [x] 5d3. Coloured USDZ: ModelIO's USD writer drops vertex colours (CI: "not kept"), so the model in AR
        is uncoloured. Bake the vertex colours into a texture atlas (each triangle gets a small cell, UVs into it),
        write a `.usda` by hand (mesh, UVs, UsdPreviewSurface with a UsdUVTexture) and pack it with the PNG via
        UsdzPacker. Keep the grey base colour when there are no colours. Done when a coloured usdz loads back with
