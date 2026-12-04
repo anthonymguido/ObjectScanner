@@ -46,7 +46,7 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    (`ARWorldTrackingConfiguration.sceneReconstruction`) exported to `.usdz`/`.obj` via `MeshIO`.
    Done when: mesh conversion/export is tested; CI green.
    Split into pieces:
-   - [ ] 5a. Pure `LiveMesh` (merge `MeshPiece`s to world space, weld seams, crop to a box above the floor, area,
+   - [x] 5a. Pure `LiveMesh` (merge `MeshPiece`s to world space, weld seams, crop to a box above the floor, area,
      OBJ text with optional vertex colours) with tests, round-tripped through ModelIO.
    - 5b. Live scanning screen: `ARWorldTrackingConfiguration.sceneReconstruction = .mesh` on LiDAR devices,
      mesh shown as it grows, Done saves pieces; new scan kind "Furniture" in the + menu.
