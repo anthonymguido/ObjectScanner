@@ -20,16 +20,28 @@ struct ScanDetailView: View {
     @State private var printing = false
     @State private var printStage = ""
     @State private var printResult: String?
+    @State private var floorPlan: FloorPlan?
+    @State private var floorPlanError: String?
+    @State private var floorPlanShareError: String?
+    /// Shown in an alert when a file couldn't be prepared for the share sheet.
+    @State private var shareError: String?
+    @State private var trimMarginCM = 5
+    @State private var trimming = false
 
     private var scan: Scan? { store.scan(scanID) }
     private var isBuildingThis: Bool { reconstructor.activeScanID == scanID }
+
+    private func sections(_ scan: Scan) -> DetailSections {
+        DetailSections(kind: scan.kind, hasModel: store.hasModel(scanID), imageCount: scan.imageCount,
+                       building: isBuildingThis, hasMesh: store.hasMesh(scanID))
+    }
 
     var body: some View {
         if let scan {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        ScanThumbnail(url: store.firstImageURL(for: scanID))
+                        ScanThumbnail(url: store.firstImageURL(for: scanID), placeholder: scan.kind.usesPhotos ? "cube.transparent" : scan.kind.symbol)
                             .frame(width: 80, height: 80)
                         VStack(alignment: .leading, spacing: 4) {
                             Label(scan.status.title, systemImage: scan.status.symbol)
@@ -39,8 +51,19 @@ struct ScanDetailView: View {
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
-                    LabeledContent("Photos", value: "\(scan.imageCount)")
-                    LabeledContent("Passes", value: "\(scan.passes)\(scan.flipped ? " (incl. flipped)" : "")")
+                    if scan.kind.usesPhotos {
+                        LabeledContent("Photos", value: "\(scan.imageCount)")
+                        LabeledContent("Passes", value: "\(scan.passes)\(scan.flipped ? " (incl. flipped)" : "")")
+                    } else {
+                        LabeledContent("Type", value: scan.kind.title)
+                        if sections(scan).roomFacts, let facts = scan.roomFacts {
+                            LabeledContent("Found", value: facts.summary)
+                        }
+                        if sections(scan).mesh, let facts = scan.meshFacts {
+                            LabeledContent("Size", value: facts.sizeText)
+                            LabeledContent("Detail", value: facts.detailText)
+                        }
+                    }
                     LabeledContent("Storage used", value: sizeText.isEmpty ? "…" : sizeText)
                     if let built = scan.builtQuality, store.hasModel(scanID) {
                         LabeledContent("Built with", value: built)
@@ -67,6 +90,8 @@ struct ScanDetailView: View {
                     buildingSection
                 }
 
+                floorPlanSection(scan)
+                meshSection(scan)
                 modelSection(scan)
                 printSection(scan)
                 exportSection(scan)
@@ -76,10 +101,16 @@ struct ScanDetailView: View {
             .navigationTitle(scan.name)
             .navigationBarTitleDisplayMode(.inline)
             .task(id: "\(scan.status.rawValue)-\(scan.imageCount)") { refreshSize() }
+            .task(id: "plan-\(scan.status.rawValue)") { loadFloorPlan(scan) }
             .fullScreenCover(isPresented: $viewing) {
                 ModelViewer(url: store.modelURL(for: scanID), title: scan.name)
             }
             .sheet(isPresented: $sharing) { ShareSheet(items: shareItems) }
+            .alert("Couldn't share", isPresented: Binding(get: { shareError != nil }, set: { if !$0 { shareError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(shareError ?? "")
+            }
             .confirmationDialog("Delete the photos?", isPresented: $confirmDeletePhotos, titleVisibility: .visible) {
                 Button("Delete photos", role: .destructive) { store.deletePhotos(for: scanID) }
             } message: {
@@ -91,6 +122,107 @@ struct ScanDetailView: View {
     }
 
     // MARK: Sections
+
+    @ViewBuilder
+    private func meshSection(_ scan: Scan) -> some View {
+        if sections(scan).mesh {
+            Section {
+                if let trimmed = scan.trimFacts {
+                    LabeledContent("Trimmed size", value: trimmed.sizeText)
+                    LabeledContent("Trimmed detail", value: trimmed.detailText)
+                }
+                Stepper("Extra room around it: \(trimMarginCM) cm", value: $trimMarginCM, in: 0...30, step: 5)
+                    .disabled(trimming)
+                if trimming {
+                    HStack { ProgressView(); Text("Trimming…").foregroundStyle(.secondary) }
+                } else {
+                    Button { trim() } label: {
+                        Label(scan.trimFacts == nil ? "Trim to the furniture" : "Trim again", systemImage: "scissors")
+                    }
+                }
+                if scan.trimFacts != nil, FileManager.default.fileExists(atPath: store.trimmedMeshURL(for: scanID).path) {
+                    Button { shareMesh(name: scan.name, trimmed: true) } label: {
+                        Label("Share trimmed mesh (.obj)", systemImage: "square.and.arrow.up")
+                    }
+                }
+                Button { shareMesh(name: scan.name) } label: {
+                    Label("Share mesh (.obj)", systemImage: "square.and.arrow.up")
+                }
+            } header: {
+                Text("Live mesh")
+            } footer: {
+                Text("Trimming removes the floor and anything not touching the furniture, then makes a 3D model you can view in AR. Add extra room if parts of it get cut off. The full mesh is kept.")
+            }
+        }
+    }
+
+    private func trim() {
+        let id = scanID
+        let margin = Float(trimMarginCM) / 100
+        let urls = (mesh: store.meshURL(for: id), trimmed: store.trimmedMeshURL(for: id), model: store.modelURL(for: id),
+                    snapshots: store.snapshotsURL(for: id))
+        trimming = true
+        Task {
+            let outcome: (facts: MeshFacts?, modelError: String?, error: String?) = await Task.detached(priority: .userInitiated) {
+                do {
+                    let r = try FurnitureTrim.save(mesh: urls.mesh, margin: margin, trimmed: urls.trimmed, model: urls.model,
+                                                   snapshots: urls.snapshots)
+                    return (r.facts, r.modelError, nil)
+                } catch {
+                    // Trim's own errors already say what to do; anything else gets context.
+                    return (nil, nil, error is FurnitureTrim.TrimError
+                            ? error.localizedDescription : UserMessage.failed("trim the scan", error))
+                }
+            }.value
+            store.mutate(id) { FurnitureTrim.apply(to: &$0, facts: outcome.facts, modelError: outcome.modelError, error: outcome.error) }
+            trimming = false
+            refreshSize()
+        }
+    }
+
+    private func shareMesh(name: String, trimmed: Bool = false) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("mesh-\(scanID.uuidString)", isDirectory: true)
+        let dest = dir.appendingPathComponent(trimmed ? FileNames.trimmedMesh(name) : FileNames.mesh(name))
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: dest)
+            try FileManager.default.copyItem(at: trimmed ? store.trimmedMeshURL(for: scanID) : store.meshURL(for: scanID), to: dest)
+            shareItems = [dest]
+            sharing = true
+        } catch {
+            shareError = UserMessage.failed("prepare the mesh for sharing", error, hint: UserMessage.freeSpaceHint)
+        }
+    }
+
+    @ViewBuilder
+    private func floorPlanSection(_ scan: Scan) -> some View {
+        if sections(scan).roomFacts {
+            Section {
+                if let plan = floorPlan, let size = plan.size {
+                    FloorPlanView(plan: plan)
+                        .aspectRatio(PlanLayout.aspectRatio(planSize: size), contentMode: .fit)
+                    FloorPlanLegend()
+                    if let text = plan.dimensionsText {
+                        LabeledContent("Room size", value: text)
+                    }
+                    Button { shareFloorPlan(plan, name: scan.name) } label: {
+                        Label("Share floor plan (PDF, PNG, CSV)", systemImage: "square.and.arrow.up")
+                    }
+                    if let floorPlanShareError {
+                        Text(floorPlanShareError).font(.footnote).foregroundStyle(.red)
+                    }
+                } else if let floorPlanError {
+                    Text(floorPlanError).font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    ProgressView()
+                }
+            } header: {
+                Text("Floor plan")
+            } footer: {
+                Text("Seen from above. Sizes are the outside of the walls RoomPlan found.")
+            }
+        }
+    }
 
     private var buildingSection: some View {
         Section {
@@ -118,9 +250,9 @@ struct ScanDetailView: View {
     @ViewBuilder
     private func modelSection(_ scan: Scan) -> some View {
         let hasModel = store.hasModel(scanID)
-        let hasPhotos = scan.imageCount > 0
+        let shown = sections(scan)
         Section("3D model") {
-            if hasModel {
+            if shown.viewAndShare {
                 Button { viewing = true } label: {
                     Label("View in 3D / AR", systemImage: "arkit")
                 }
@@ -128,7 +260,7 @@ struct ScanDetailView: View {
                     Label("Share model (.usdz)", systemImage: "square.and.arrow.up")
                 }
             }
-            if hasPhotos && !isBuildingThis {
+            if shown.build {
                 Picker("Quality", selection: $quality) {
                     ForEach(BuildQuality.allCases) { Text($0.title).tag($0) }
                 }
@@ -144,8 +276,8 @@ struct ScanDetailView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            if !hasModel && !hasPhotos {
-                Text("No photos or model. Delete this scan and try again.")
+            if let message = shown.emptyMessage {
+                Text(message)
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -153,7 +285,7 @@ struct ScanDetailView: View {
 
     @ViewBuilder
     private func printSection(_ scan: Scan) -> some View {
-        if store.hasModel(scanID) && !isBuildingThis {
+        if sections(scan).print {
             Section {
                 Picker("Printer", selection: $printResin) {
                     Text("Filament (FDM)").tag(false)
@@ -194,7 +326,7 @@ struct ScanDetailView: View {
 
     @ViewBuilder
     private func experimentsSection(_ scan: Scan) -> some View {
-        if scan.imageCount > 0 && !isBuildingThis {
+        if sections(scan).experiments {
             Section {
                 Button { reconstructor.tiledTest(scanID, store: store) } label: {
                     Label("Tiled build test", systemImage: "square.grid.3x3")
@@ -210,7 +342,7 @@ struct ScanDetailView: View {
 
     @ViewBuilder
     private func exportSection(_ scan: Scan) -> some View {
-        if scan.imageCount > 0 && !isBuildingThis {
+        if sections(scan).export {
             Section {
                 Button { exportData() } label: {
                     HStack {
@@ -232,7 +364,7 @@ struct ScanDetailView: View {
 
     @ViewBuilder
     private func photosSection(_ scan: Scan) -> some View {
-        if scan.imageCount > 0 && store.hasModel(scanID) && !isBuildingThis {
+        if sections(scan).deletePhotos {
             Section {
                 Button("Delete photos to free space", role: .destructive) { confirmDeletePhotos = true }
             }
@@ -242,7 +374,10 @@ struct ScanDetailView: View {
     // MARK: Actions
 
     private func share() {
-        guard let url = store.shareableModelURL(for: scanID) else { return }
+        guard let url = store.shareableModelURL(for: scanID) else {
+            shareError = UserMessage.failed("prepare the model for sharing", hint: UserMessage.freeSpaceHint)
+            return
+        }
         shareItems = [url]
         sharing = true
     }
@@ -252,7 +387,7 @@ struct ScanDetailView: View {
         printResult = nil
         printStage = "Starting…"
         let model = store.modelURL(for: scanID)
-        let safe = scan.name.components(separatedBy: CharacterSet(charactersIn: "/\\:?*\"<>|")).joined(separator: "-")
+        let safe = FileNames.safe(scan.name)
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("print-\(scanID.uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let output = dir.appendingPathComponent("\(safe.isEmpty ? "model" : safe).stl")
@@ -309,6 +444,37 @@ struct ScanDetailView: View {
                 exporting = false
                 exportError = "Export failed: \(error.localizedDescription)"
             }
+        }
+    }
+
+    private func shareFloorPlan(_ plan: FloorPlan, name: String) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("plan-\(scanID.uuidString)", isDirectory: true)
+        do {
+            shareItems = try FloorPlanExporter.export(plan, scanName: name, to: dir)
+            floorPlanShareError = nil
+            sharing = true
+        } catch {
+            floorPlanShareError = UserMessage.failed("make the floor plan files", error, hint: UserMessage.freeSpaceHint)
+        }
+    }
+
+    private func loadFloorPlan(_ scan: Scan) {
+        guard sections(scan).roomFacts else { return }
+        let url = store.roomDataURL(for: scanID)
+        do {
+            let plan = try FloorPlanItems.load(url).normalized()
+            if plan.bounds == nil {
+                floorPlan = nil
+                floorPlanError = "RoomPlan didn't find any walls to draw."
+            } else {
+                floorPlan = plan
+                floorPlanError = nil
+            }
+        } catch {
+            floorPlan = nil
+            floorPlanError = FileManager.default.fileExists(atPath: url.path)
+                ? "The floor plan couldn't be read: \(error.localizedDescription)"
+                : "This room has no floor plan data. Scan it again to get one."
         }
     }
 

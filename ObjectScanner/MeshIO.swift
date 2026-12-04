@@ -96,6 +96,76 @@ enum MeshIO {
         try data.write(to: url, options: .atomic)
     }
 
+    enum ExportError: LocalizedError {
+        case unsupported(String)
+        var errorDescription: String? {
+            switch self {
+            case .unsupported(let ext): return "This version of iOS can't save .\(ext) files."
+            }
+        }
+    }
+
+    /// Writes the mesh with ModelIO in the format of the file's extension (e.g. .usdz), grey, with smooth normals.
+    /// Positions are written as they are (ARKit: metres, Y up, which is also USD's convention).
+    /// When ModelIO can't write .usdz itself, it writes .usdc (or .usda) and the file is packed into a .usdz here.
+    static func writeModel(_ mesh: TriangleMesh, colors: [SIMD3<Float>]? = nil, to url: URL) throws {
+        let ext = url.pathExtension.lowercased()
+        guard mesh.triangleCount > 0 else { throw LoadError.noGeometry }
+        let asset = makeAsset(mesh, colors: colors)
+        try? FileManager.default.removeItem(at: url)
+        if ext == "usdz", !MDLAsset.canExportFileExtension("usdz") {
+            guard let inner = usdzLayerExtension else { throw ExportError.unsupported(ext) }
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("usdz-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let layer = dir.appendingPathComponent("model.\(inner)")
+            try asset.export(to: layer)
+            try UsdzPacker.pack([(name: layer.lastPathComponent, data: try Data(contentsOf: layer))]).write(to: url, options: .atomic)
+            return
+        }
+        guard MDLAsset.canExportFileExtension(ext) else { throw ExportError.unsupported(ext) }
+        try asset.export(to: url)
+    }
+
+    /// The USD layer format ModelIO can write here for packing into a .usdz: binary if possible, else text.
+    static var usdzLayerExtension: String? {
+        ["usdc", "usda"].first { MDLAsset.canExportFileExtension($0) }
+    }
+
+    /// SIMD3<Float> is 16 bytes in memory; ModelIO wants 12.
+    private static func packed(_ v: [SIMD3<Float>]) -> Data {
+        var floats = [Float]()
+        floats.reserveCapacity(v.count * 3)
+        for p in v { floats += [p.x, p.y, p.z] }
+        return floats.withUnsafeBufferPointer { Data(buffer: $0) }
+    }
+
+    /// `colors` (one per vertex, 0–1) become a vertex colour attribute; without them the model is plain grey.
+    private static func makeAsset(_ mesh: TriangleMesh, colors: [SIMD3<Float>]? = nil) -> MDLAsset {
+        let allocator = MDLMeshBufferDataAllocator()
+        let colors = colors?.count == mesh.positions.count ? colors : nil
+        var buffers = [allocator.newBuffer(with: packed(mesh.positions), type: .vertex)]
+        let ibuf = allocator.newBuffer(with: mesh.indices.withUnsafeBufferPointer { Data(buffer: $0) }, type: .index)
+        let material = MDLMaterial(name: "Mesh", scatteringFunction: MDLPhysicallyPlausibleScatteringFunction())
+        // Grey even with colours: ModelIO's USD writer drops vertex colours (see TexturedUSDZ for coloured models).
+        material.setProperty(MDLMaterialProperty(name: "baseColor", semantic: .baseColor, float3: SIMD3(0.75, 0.75, 0.75)))
+        let submesh = MDLSubmesh(indexBuffer: ibuf, indexCount: mesh.indices.count, indexType: .uInt32,
+                                 geometryType: .triangles, material: material)
+        let descriptor = MDLVertexDescriptor()
+        descriptor.attributes[0] = MDLVertexAttribute(name: MDLVertexAttributePosition, format: .float3, offset: 0, bufferIndex: 0)
+        descriptor.layouts[0] = MDLVertexBufferLayout(stride: 12)
+        if let colors {
+            buffers.append(allocator.newBuffer(with: packed(colors), type: .vertex))
+            descriptor.attributes[1] = MDLVertexAttribute(name: MDLVertexAttributeColor, format: .float3, offset: 0, bufferIndex: 1)
+            descriptor.layouts[1] = MDLVertexBufferLayout(stride: 12)
+        }
+        let mdlMesh = MDLMesh(vertexBuffers: buffers, vertexCount: mesh.positions.count, descriptor: descriptor, submeshes: [submesh])
+        mdlMesh.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 0.6)
+        let asset = MDLAsset()
+        asset.add(mdlMesh)
+        return asset
+    }
+
     private static func appendLE<T: FixedWidthInteger>(_ value: T, to data: inout Data) {
         withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
     }

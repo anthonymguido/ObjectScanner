@@ -5,6 +5,37 @@ on:
   workflow_dispatch:
 
 jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: List simulators
+        run: xcrun simctl list devices available
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          read -r SIM_ID SIM_NAME < <(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py)
+          [ -n "$SIM_ID" ] || { echo "No simulator picked"; exit 1; }
+          echo "Testing on $SIM_NAME ($SIM_ID)"
+          xcodebuild test -project ObjectScanner.xcodeproj -scheme ObjectScanner \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -resultBundlePath TestResults.xcresult \
+            SWIFT_OPTIMIZATION_LEVEL=-O   # PrintExporter's voxel maths takes ~10 min unoptimized
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: TestResults
+          path: TestResults.xcresult
+
   build:
     runs-on: macos-latest
     steps:

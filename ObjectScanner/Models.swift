@@ -2,8 +2,32 @@ import Foundation
 import SwiftUI
 
 /// How a scan was made. Phase 2 adds a live LiDAR mesh mode.
-enum ScanKind: String, Codable {
+enum ScanKind: String, Codable, CaseIterable {
+    /// Photos of one object, built into a textured model (Object Capture).
     case objectCapture
+    /// A whole room scanned with RoomPlan: walls, doors, windows and furniture as a 3D model.
+    case room
+    /// A piece of furniture (or any large object) scanned as a live LiDAR mesh.
+    case furniture
+
+    var title: String {
+        switch self {
+        case .objectCapture: return "Object"
+        case .room: return "Room"
+        case .furniture: return "Furniture"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .objectCapture: return "cube"
+        case .room: return "square.split.bottomrightquarter"
+        case .furniture: return "sofa"
+        }
+    }
+
+    /// True when the scan is made of photos that are built into a model afterwards.
+    var usesPhotos: Bool { self == .objectCapture }
 }
 
 enum ScanStatus: String, Codable {
@@ -57,6 +81,12 @@ struct Scan: Identifiable, Codable, Hashable {
     var builtQuality: String?
     /// Something to know about the last build, shown on the scan's page.
     var buildNote: String?
+    /// Room scans: what RoomPlan found (walls, doors, windows…).
+    var roomFacts: RoomFacts?
+    /// Furniture scans: size and detail of the saved mesh.
+    var meshFacts: MeshFacts?
+    /// Furniture scans: the mesh after trimming to the furniture.
+    var trimFacts: MeshFacts?
 
     init(name: String) {
         self.name = name
@@ -76,5 +106,8 @@ struct Scan: Identifiable, Codable, Hashable {
         errorMessage = try c.decodeIfPresent(String.self, forKey: .errorMessage)
         builtQuality = try c.decodeIfPresent(String.self, forKey: .builtQuality)
         buildNote = try c.decodeIfPresent(String.self, forKey: .buildNote)
+        roomFacts = try? c.decodeIfPresent(RoomFacts.self, forKey: .roomFacts)
+        meshFacts = try? c.decodeIfPresent(MeshFacts.self, forKey: .meshFacts)
+        trimFacts = try? c.decodeIfPresent(MeshFacts.self, forKey: .trimFacts)
     }
 }

@@ -4,6 +4,10 @@ Walk around an object with your iPhone. The LiDAR scanner and camera capture it 
 and the app builds a textured 3D model (`.usdz`) on the phone. You can spin it around, place it in
 your room in AR, or share it to Files, AirDrop, Messages and so on.
 
+It can also scan a whole **room** with Apple's RoomPlan: walls, doors, windows and furniture become
+a 3D model of the room (see [Scanning a room](#scanning-a-room)). For big things like a sofa or a
+table there is a **furniture** mode that builds a live LiDAR mesh (see [Scanning furniture](#scanning-furniture)).
+
 > Needs **iOS 17 or later** and a phone with a **LiDAR scanner**: iPhone 12 Pro / Pro Max or any
 > later **Pro** model, or a recent iPad Pro. Other phones can install the app but can't scan.
 
@@ -55,7 +59,8 @@ the same `.ipa`. Your scans are kept.
 
 ## Scanning
 
-1. **+** → name the object → **Start**.
+1. **+** → name the object → **Start**. (On phones that can also scan rooms and furniture, **+** opens a
+   menu: pick **Object scan**.)
 2. **Find the object:** point the camera at it. A glowing outline traces its border (the same
    feature Photos uses to lift a subject). Tap a different object to switch. The readout shows
    its distance and size from LiDAR. When it's centered, 0.3–1.5 m away and 5–120 cm big, the outline
@@ -89,6 +94,7 @@ the same `.ipa`. Your scans are kept.
     turn on **Keep base / table** for pieces that stand on their own base.
 11. **Experiments → Tiled build test** builds the object in 8 overlapping pieces and shows on the
     scan's page whether that gives more triangles than the normal model. Your model isn't changed.
+
 The gear on the main screen opens **Settings**: photo rate, default build quality, tracking tips
 and the printable scan mat. The ladybug button on the capture screen shows the raw scanner state
 for testing, including the finder's readings and camera tracking.
@@ -112,6 +118,53 @@ gives it little to follow, so it can lose its place. Give it marks around the ob
 
 ---
 
-## Roadmap
-- **Phase 2 – Live LiDAR mesh + camera color**: a "large object / furniture" mode that builds a
-  mesh in real time, paints it with camera frames, and exports `.usdz` / `.obj`.
+## Scanning a room
+
+1. **+** → **Room scan** → name the room → **Start**. (The menu only appears on phones with LiDAR.)
+2. Stand in the room and walk slowly along the walls, pointing the camera at every wall, door,
+   window and piece of furniture. Lines and boxes appear on screen as RoomPlan recognises them.
+3. Tap **Done** when the outline is complete. RoomPlan tidies the room up and shows the result;
+   it's saved straight away. Tap **Finish** to open it.
+4. On the room's page: **View in 3D / AR** to look around it, **Share model** for the `.usdz`, and
+   what it found (walls, doors, windows, openings, objects). **Cancel** during a scan discards it.
+5. **Floor plan**: the room seen from above, with wall lengths, doors, windows, openings and
+   furniture, plus the overall room size. **Share floor plan (PDF, PNG, CSV)** sends a printable
+   PDF, a PNG picture and a spreadsheet of every wall, door, window and object with its size.
+
+Tips: good, even light; open doors you want counted; move slowly and keep the camera about level.
+Glass walls, mirrors and very dark rooms confuse it.
+
+---
+
+## Scanning furniture
+
+1. **+** → **Furniture scan (live mesh)** → name it → **Start**. (LiDAR phones only.)
+2. Walk slowly all the way around it, about 1 m away, pointing at the top and the lower parts too.
+   The mesh appears over the camera picture as the LiDAR scanner sees it; the triangle count goes up.
+3. Tap **Done**. The mesh is saved straight away; tap **Finish** to open the scan.
+4. On its page: its size (width × height × depth) and detail, and **Share mesh (.obj)**.
+5. **Trim to the furniture** removes the floor and anything not touching the furniture (walls,
+   clutter), shows the trimmed size, and makes a `.usdz` model: **View in 3D / AR** and **Share model**
+   then work like for object scans, and **Share trimmed mesh (.obj)** gives the trimmed OBJ.
+   If parts get cut off, raise **Extra room around it** and **Trim again**. The full mesh is kept.
+
+While you scan, the app keeps up to 40 small camera pictures (about 6 MB). Trimming uses them to
+colour the furniture: the trimmed `.obj` gets vertex colours, and the `.usdz` (View in 3D / AR,
+Share model) gets them baked into a texture. The colour is per corner of the mesh, so it is blotchy
+rather than a sharp photo texture, and spots no picture saw stay grey. Furniture pushed against a
+wall may keep a piece of that wall.
+
+---
+
+## Sharing, storage and accessibility
+
+- Everything you share (models, meshes, print files, floor plans, export zips) goes through the
+  normal iOS share sheet: Files, AirDrop, Messages, Mail and so on. Shared files are named after the scan.
+- If a file can't be prepared for sharing, an alert says what failed and suggests checking free space
+  (Settings → General → iPhone Storage).
+- **Storage used** on each scan's page shows how much space it takes. The copies made for sharing are
+  cleared when the app starts and when you delete a scan, so they don't pile up. Deleting a scan
+  removes all of its files. **Delete photos to free space** on a built object scan frees most of its space but means
+  it can't be rebuilt.
+- **VoiceOver**: buttons are labelled, each scan in the list reads as one item, a room's floor plan reads
+  its size, walls, doors, windows and furniture, and the furniture scan reads its triangle count.

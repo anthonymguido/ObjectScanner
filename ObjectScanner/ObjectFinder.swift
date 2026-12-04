@@ -105,13 +105,13 @@ final class ObjectFinder: NSObject, ObservableObject {
         outline = r.outline
         imageSize = r.imageSize
         lastCentroid = r.centroid
-        isCentered = r.centroid.map { abs($0.x - 0.5) < 0.2 && abs($0.y - 0.5) < 0.2 } ?? false
+        isCentered = FinderMath.isCentered(r.centroid)
         distance = r.distance
         sizeCM = r.sizeCM
 
-        let good = objectFound && isCentered && trackingNormal
-            && (distance.map { Self.distanceRange.contains($0) } ?? false)
-            && (sizeCM.map { max($0.width, $0.height) >= Self.minSizeCM && max($0.width, $0.height) <= Self.maxSizeCM } ?? false)
+        let good = FinderMath.isGood(found: objectFound, centered: isCentered, tracking: trackingNormal,
+                                     distance: distance, sizeCM: sizeCM, distanceRange: Self.distanceRange,
+                                     minSizeCM: Self.minSizeCM, maxSizeCM: Self.maxSizeCM)
         if good {
             if goodSince == nil { goodSince = Date() }
             let ready = Date().timeIntervalSince(goodSince!) >= holdTime
@@ -143,12 +143,6 @@ final class ObjectFinder: NSObject, ObservableObject {
         var sizeCM: CGSize?
     }
 
-    private struct InstanceStats {
-        var count = 0
-        var sumX = 0.0, sumY = 0.0
-        var minX = Int.max, minY = Int.max, maxX = 0, maxY = 0
-    }
-
     private nonisolated static func analyze(_ input: FrameInput, context: CIContext) -> FrameResult {
         var result = FrameResult()
 
@@ -176,65 +170,16 @@ final class ObjectFinder: NSObject, ObservableObject {
         let labels = base.assumingMemoryBound(to: UInt8.self)
         func label(_ x: Int, _ y: Int) -> UInt8 { labels[y * rowBytes + x] }
 
-        // Per-instance centroid and bounding box.
-        var stats = [UInt8: InstanceStats]()
-        for y in 0..<h {
-            for x in 0..<w {
-                let l = label(x, y)
-                guard l != 0 else { continue }
-                var s = stats[l] ?? InstanceStats()
-                s.count += 1
-                s.sumX += Double(x); s.sumY += Double(y)
-                s.minX = min(s.minX, x); s.maxX = max(s.maxX, x)
-                s.minY = min(s.minY, y); s.maxY = max(s.maxY, y)
-                stats[l] = s
-            }
-        }
-        guard !stats.isEmpty else { return result }
-
-        func centroid(_ s: InstanceStats) -> CGPoint {
-            CGPoint(x: s.sumX / Double(s.count) / Double(w), y: s.sumY / Double(s.count) / Double(h))
-        }
-
-        // Pick: tapped object, else the one we followed last frame, else the one nearest the center.
-        var chosen: UInt8?
-        if let tap = input.tap {
-            let tx = min(max(Int(tap.x * CGFloat(w)), 0), w - 1)
-            let ty = min(max(Int(tap.y * CGFloat(h)), 0), h - 1)
-            let l = label(tx, ty)
-            if l != 0 { chosen = l }
-        }
-        if chosen == nil {
-            let target = input.previous ?? CGPoint(x: 0.5, y: 0.5)
-            chosen = stats.min { a, b in
-                hypot(centroid(a.value).x - target.x, centroid(a.value).y - target.y)
-                    < hypot(centroid(b.value).x - target.x, centroid(b.value).y - target.y)
-            }?.key
-        }
-        guard let pick = chosen, let s = stats[pick] else { return result }
+        // Per-instance centroid and bounding box, then which object to follow.
+        let stats = FinderMath.instanceStats(width: w, height: h, label: label)
+        guard !stats.isEmpty,
+              let pick = FinderMath.pick(stats, width: w, height: h, tap: input.tap, previous: input.previous, label: label),
+              let s = stats[pick] else { return result }
         result.found = true
-        let c = centroid(s)
-        result.centroid = c
+        result.centroid = s.centroid(width: w, height: h)
 
         // Outline: edge pixels of the chosen object, thickened a little, plus a faint fill.
-        var rgba = [UInt8](repeating: 0, count: w * h * 4)
-        for y in max(s.minY, 0)...min(s.maxY, h - 1) {
-            for x in max(s.minX, 0)...min(s.maxX, w - 1) where label(x, y) == pick {
-                var edge = false
-                outer: for dy in -2...2 {
-                    for dx in -2...2 {
-                        let nx = x + dx, ny = y + dy
-                        if nx < 0 || ny < 0 || nx >= w || ny >= h || label(nx, ny) != pick { edge = true; break outer }
-                    }
-                }
-                let i = (y * w + x) * 4
-                if edge {
-                    rgba[i] = 0; rgba[i + 1] = 230; rgba[i + 2] = 255; rgba[i + 3] = 255
-                } else {   // premultiplied faint cyan fill
-                    rgba[i] = 0; rgba[i + 1] = 35; rgba[i + 2] = 40; rgba[i + 3] = 40
-                }
-            }
-        }
+        let rgba = FinderMath.outlineRGBA(of: pick, stats: s, width: w, height: h, label: label)
         if let provider = CGDataProvider(data: Data(rgba) as CFData) {
             result.outline = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
                                      space: CGColorSpaceCreateDeviceRGB(),
@@ -249,30 +194,14 @@ final class ObjectFinder: NSObject, ObservableObject {
             if let dBase = CVPixelBufferGetBaseAddress(depth) {
                 let dw = CVPixelBufferGetWidth(depth), dh = CVPixelBufferGetHeight(depth)
                 let dRow = CVPixelBufferGetBytesPerRow(depth)
-                var samples = [Float]()
-                let step = max(1, min(s.maxX - s.minX, s.maxY - s.minY) / 20)
-                for y in stride(from: s.minY, through: s.maxY, by: step) {
-                    for x in stride(from: s.minX, through: s.maxX, by: step) where label(x, y) == pick {
-                        // Portrait (u, v) -> landscape sensor (x = v, y = 1 - u).
-                        let u = (Double(x) + 0.5) / Double(w), v = (Double(y) + 0.5) / Double(h)
-                        let lx = min(max(Int(v * Double(dw)), 0), dw - 1)
-                        let ly = min(max(Int((1 - u) * Double(dh)), 0), dh - 1)
-                        let d = dBase.advanced(by: ly * dRow).assumingMemoryBound(to: Float32.self)[lx]
-                        if d.isFinite && d > 0.05 { samples.append(d) }
-                    }
+                let d = FinderMath.medianDepth(of: pick, stats: s, width: w, height: h, depthWidth: dw, depthHeight: dh,
+                                               label: label) { x, y in
+                    dBase.advanced(by: y * dRow).assumingMemoryBound(to: Float32.self)[x]
                 }
-                if !samples.isEmpty {
-                    samples.sort()
-                    let d = samples[samples.count / 2]
+                if let d {
                     result.distance = d
-                    if input.fx > 0 {
-                        // Portrait width spans the sensor's height, portrait height spans its width.
-                        let wFrac = Double(s.maxX - s.minX + 1) / Double(w)
-                        let hFrac = Double(s.maxY - s.minY + 1) / Double(h)
-                        let widthM = wFrac * Double(input.imageResolution.height) * Double(d) / Double(input.fx)
-                        let heightM = hFrac * Double(input.imageResolution.width) * Double(d) / Double(input.fx)
-                        result.sizeCM = CGSize(width: widthM * 100, height: heightM * 100)
-                    }
+                    result.sizeCM = FinderMath.sizeCM(s, width: w, height: h, distance: d,
+                                                      fx: input.fx, imageResolution: input.imageResolution)
                 }
             }
         }
