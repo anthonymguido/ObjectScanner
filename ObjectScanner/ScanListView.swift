@@ -112,7 +112,8 @@ struct ScanRow: View {
                 Label(scan.status.title, systemImage: scan.status.symbol)
                     .font(.subheadline)
                     .foregroundStyle(scan.status.color)
-                Text("\(scan.date.formatted(date: .abbreviated, time: .shortened)) · \(scan.imageCount) photos")
+                Text("\(scan.date.formatted(date: .abbreviated, time: .shortened)) · "
+                     + (scan.kind.usesPhotos ? "\(scan.imageCount) photos" : scan.kind.title))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

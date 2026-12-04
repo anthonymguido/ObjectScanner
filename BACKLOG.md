@@ -19,6 +19,17 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    New `ScanKind.room` in `Models.swift`; capture screen with `RoomCaptureView`/`RoomCaptureSession`; export the
    `CapturedRoom` to `.usdz` saved via `ScanStore`; show in list, detail and share. Guard with `RoomCaptureSession.isSupported`.
    Done when: CI green, room scans decode alongside old saves (test), and the phone checklist lists the on-device checks.
+   Docs checked 2026-12-03: RoomPlan is iOS 16+ (also Mac Catalyst), `RoomCaptureSession.isSupported`,
+   `CapturedRoom.export(to:exportOptions:)` (default `.mesh`; `.parametric`, `.model`), `CapturedRoom` is Codable,
+   `RoomBuilder.capturedRoom(from:)` turns `CapturedRoomData` into the final room. Only camera permission is needed
+   (`NSCameraUsageDescription` already in Info.plist). `RoomCaptureViewDelegate` inherits `NSCoding`.
+   Split into pieces:
+   - 3a. `ScanKind.room`, `ScanStore.create(kind:)`, `roomDataURL` (room.json; the room's 3D model is model.usdz),
+     restart recovery for room scans (pure `ScanStore.recovered`, tested), list row shows "Room".
+   - 3b. Room capture screen (`RoomCaptureView` in a `UIViewRepresentable`, Done/Cancel), `RoomBuilder` → export
+     model.usdz + room.json, "New room scan" entry point guarded by `RoomCaptureSession.isSupported`.
+   - 3c. Room scan detail page: view in AR / share model.usdz, room facts (counts of walls, doors, windows, objects);
+     hide the photo/build/print/export sections that only apply to object scans. README section.
 
 4. [ ] **Room results.** 2D floor plan view (walls, doors, windows, openings from `CapturedRoom`), room dimensions,
    floor plan PDF/PNG export and a dimensions CSV.

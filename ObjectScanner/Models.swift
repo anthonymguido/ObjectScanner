@@ -2,8 +2,28 @@ import Foundation
 import SwiftUI
 
 /// How a scan was made. Phase 2 adds a live LiDAR mesh mode.
-enum ScanKind: String, Codable {
+enum ScanKind: String, Codable, CaseIterable {
+    /// Photos of one object, built into a textured model (Object Capture).
     case objectCapture
+    /// A whole room scanned with RoomPlan: walls, doors, windows and furniture as a 3D model.
+    case room
+
+    var title: String {
+        switch self {
+        case .objectCapture: return "Object"
+        case .room: return "Room"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .objectCapture: return "cube"
+        case .room: return "square.split.bottomrightquarter"
+        }
+    }
+
+    /// True when the scan is made of photos that are built into a model afterwards.
+    var usesPhotos: Bool { self == .objectCapture }
 }
 
 enum ScanStatus: String, Codable {

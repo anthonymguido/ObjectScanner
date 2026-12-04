@@ -26,11 +26,16 @@ final class ScanStore: ObservableObject {
     }
 
     @discardableResult
-    func create(name: String) -> Scan {
+    func create(name: String, kind: ScanKind = .objectCapture) -> Scan {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
-        let scan = Scan(name: trimmed.isEmpty ? "Untitled scan" : trimmed)
-        try? fm.createDirectory(at: imagesURL(for: scan.id), withIntermediateDirectories: true)
-        try? fm.createDirectory(at: checkpointURL(for: scan.id), withIntermediateDirectories: true)
+        var scan = Scan(name: trimmed.isEmpty ? "Untitled scan" : trimmed)
+        scan.kind = kind
+        if kind.usesPhotos {
+            try? fm.createDirectory(at: imagesURL(for: scan.id), withIntermediateDirectories: true)
+            try? fm.createDirectory(at: checkpointURL(for: scan.id), withIntermediateDirectories: true)
+        } else {
+            try? fm.createDirectory(at: folder(for: scan.id), withIntermediateDirectories: true)
+        }
         scans.insert(scan, at: 0)
         save()
         return scan
@@ -64,6 +69,9 @@ final class ScanStore: ObservableObject {
     func posesURL(for id: UUID) -> URL { folder(for: id).appendingPathComponent("poses.json") }
     func tilesURL(for id: UUID) -> URL { folder(for: id).appendingPathComponent("Tiles", isDirectory: true) }
     func printURL(for id: UUID) -> URL { folder(for: id).appendingPathComponent("print.stl") }
+    /// Room scans: RoomPlan's CapturedRoom as JSON (walls, doors, windows, objects), for the floor plan.
+    /// The room's 3D model is saved as model.usdz like any other scan, so viewing and sharing work the same.
+    func roomDataURL(for id: UUID) -> URL { folder(for: id).appendingPathComponent("room.json") }
 
     /// True when the point cloud and poses for an export already exist.
     func hasExportData(_ id: UUID) -> Bool {
@@ -141,30 +149,41 @@ final class ScanStore: ObservableObject {
         var changed = false
         for i in scans.indices {
             let id = scans[i].id
-            if hasModel(id), scans[i].status != .ready {
-                scans[i].status = .ready
-                scans[i].errorMessage = nil
+            let interrupted = [ScanStatus.capturing, .processing].contains(scans[i].status)
+            let photos = interrupted && scans[i].kind.usesPhotos ? imageFiles(for: id).count : 0
+            if let fixed = Self.recovered(scans[i], hasModel: hasModel(id), photoCount: photos) {
+                scans[i] = fixed
                 changed = true
-                continue
-            }
-            let old = scans[i].status
-            switch old {
-            case .capturing, .processing:
-                let count = imageFiles(for: id).count
-                scans[i].imageCount = count
-                scans[i].status = count > 0 ? .captured : .failed
-                if old == .processing {
-                    scans[i].errorMessage = "The app was closed while building the model. Tap Build 3D model to try again."
-                } else if count > 0 {
-                    scans[i].errorMessage = "The capture was interrupted, but its photos were kept."
-                } else {
-                    scans[i].errorMessage = "The capture was interrupted before any photos were taken."
-                }
-                changed = true
-            default:
-                break
             }
         }
         if changed { save() }
+    }
+
+    /// The scan as it should be after a restart, or nil if it needs no change.
+    static func recovered(_ scan: Scan, hasModel: Bool, photoCount: Int) -> Scan? {
+        var s = scan
+        if hasModel {
+            guard s.status != .ready else { return nil }
+            s.status = .ready
+            s.errorMessage = nil
+            return s
+        }
+        let old = s.status
+        guard old == .capturing || old == .processing else { return nil }
+        guard s.kind.usesPhotos else {
+            s.status = .failed
+            s.errorMessage = "The room scan was interrupted before it was saved. Delete it and scan the room again."
+            return s
+        }
+        s.imageCount = photoCount
+        s.status = photoCount > 0 ? .captured : .failed
+        if old == .processing {
+            s.errorMessage = "The app was closed while building the model. Tap Build 3D model to try again."
+        } else if photoCount > 0 {
+            s.errorMessage = "The capture was interrupted, but its photos were kept."
+        } else {
+            s.errorMessage = "The capture was interrupted before any photos were taken."
+        }
+        return s
     }
 }
