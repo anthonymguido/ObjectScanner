@@ -132,7 +132,7 @@ struct ScanRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            ScanThumbnail(url: store.firstImageURL(for: scan.id))
+            ScanThumbnail(url: store.firstImageURL(for: scan.id), placeholder: scan.kind.usesPhotos ? "cube.transparent" : scan.kind.symbol)
                 .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 3) {
                 Text(scan.name).font(.headline)
@@ -152,6 +152,8 @@ struct ScanRow: View {
 /// A small preview made from the scan's first photo.
 struct ScanThumbnail: View {
     let url: URL?
+    /// Symbol shown when there is no photo (room scans have none).
+    var placeholder = "cube.transparent"
     @State private var image: UIImage?
 
     var body: some View {
@@ -160,7 +162,7 @@ struct ScanThumbnail: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                Image(systemName: "cube.transparent").foregroundStyle(.secondary)
+                Image(systemName: placeholder).foregroundStyle(.secondary)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10))

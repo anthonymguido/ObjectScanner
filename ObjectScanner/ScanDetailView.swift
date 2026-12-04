@@ -24,12 +24,17 @@ struct ScanDetailView: View {
     private var scan: Scan? { store.scan(scanID) }
     private var isBuildingThis: Bool { reconstructor.activeScanID == scanID }
 
+    private func sections(_ scan: Scan) -> DetailSections {
+        DetailSections(kind: scan.kind, hasModel: store.hasModel(scanID), imageCount: scan.imageCount,
+                       building: isBuildingThis)
+    }
+
     var body: some View {
         if let scan {
             List {
                 Section {
                     HStack(spacing: 14) {
-                        ScanThumbnail(url: store.firstImageURL(for: scanID))
+                        ScanThumbnail(url: store.firstImageURL(for: scanID), placeholder: scan.kind.usesPhotos ? "cube.transparent" : scan.kind.symbol)
                             .frame(width: 80, height: 80)
                         VStack(alignment: .leading, spacing: 4) {
                             Label(scan.status.title, systemImage: scan.status.symbol)
@@ -39,8 +44,15 @@ struct ScanDetailView: View {
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
-                    LabeledContent("Photos", value: "\(scan.imageCount)")
-                    LabeledContent("Passes", value: "\(scan.passes)\(scan.flipped ? " (incl. flipped)" : "")")
+                    if scan.kind.usesPhotos {
+                        LabeledContent("Photos", value: "\(scan.imageCount)")
+                        LabeledContent("Passes", value: "\(scan.passes)\(scan.flipped ? " (incl. flipped)" : "")")
+                    } else {
+                        LabeledContent("Type", value: scan.kind.title)
+                        if sections(scan).roomFacts, let facts = scan.roomFacts {
+                            LabeledContent("Found", value: facts.summary)
+                        }
+                    }
                     LabeledContent("Storage used", value: sizeText.isEmpty ? "…" : sizeText)
                     if let built = scan.builtQuality, store.hasModel(scanID) {
                         LabeledContent("Built with", value: built)
@@ -118,9 +130,9 @@ struct ScanDetailView: View {
     @ViewBuilder
     private func modelSection(_ scan: Scan) -> some View {
         let hasModel = store.hasModel(scanID)
-        let hasPhotos = scan.imageCount > 0
+        let shown = sections(scan)
         Section("3D model") {
-            if hasModel {
+            if shown.viewAndShare {
                 Button { viewing = true } label: {
                     Label("View in 3D / AR", systemImage: "arkit")
                 }
@@ -128,7 +140,7 @@ struct ScanDetailView: View {
                     Label("Share model (.usdz)", systemImage: "square.and.arrow.up")
                 }
             }
-            if hasPhotos && !isBuildingThis {
+            if shown.build {
                 Picker("Quality", selection: $quality) {
                     ForEach(BuildQuality.allCases) { Text($0.title).tag($0) }
                 }
@@ -144,8 +156,8 @@ struct ScanDetailView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            if !hasModel && !hasPhotos {
-                Text("No photos or model. Delete this scan and try again.")
+            if let message = shown.emptyMessage {
+                Text(message)
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -153,7 +165,7 @@ struct ScanDetailView: View {
 
     @ViewBuilder
     private func printSection(_ scan: Scan) -> some View {
-        if store.hasModel(scanID) && !isBuildingThis {
+        if sections(scan).print {
             Section {
                 Picker("Printer", selection: $printResin) {
                     Text("Filament (FDM)").tag(false)
@@ -194,7 +206,7 @@ struct ScanDetailView: View {
 
     @ViewBuilder
     private func experimentsSection(_ scan: Scan) -> some View {
-        if scan.imageCount > 0 && !isBuildingThis {
+        if sections(scan).experiments {
             Section {
                 Button { reconstructor.tiledTest(scanID, store: store) } label: {
                     Label("Tiled build test", systemImage: "square.grid.3x3")
@@ -210,7 +222,7 @@ struct ScanDetailView: View {
 
     @ViewBuilder
     private func exportSection(_ scan: Scan) -> some View {
-        if scan.imageCount > 0 && !isBuildingThis {
+        if sections(scan).export {
             Section {
                 Button { exportData() } label: {
                     HStack {
@@ -232,7 +244,7 @@ struct ScanDetailView: View {
 
     @ViewBuilder
     private func photosSection(_ scan: Scan) -> some View {
-        if scan.imageCount > 0 && store.hasModel(scanID) && !isBuildingThis {
+        if sections(scan).deletePhotos {
             Section {
                 Button("Delete photos to free space", role: .destructive) { confirmDeletePhotos = true }
             }

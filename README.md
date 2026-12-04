@@ -4,6 +4,9 @@ Walk around an object with your iPhone. The LiDAR scanner and camera capture it 
 and the app builds a textured 3D model (`.usdz`) on the phone. You can spin it around, place it in
 your room in AR, or share it to Files, AirDrop, Messages and so on.
 
+It can also scan a whole **room** with Apple's RoomPlan: walls, doors, windows and furniture become
+a 3D model of the room (see [Scanning a room](#scanning-a-room)).
+
 > Needs **iOS 17 or later** and a phone with a **LiDAR scanner**: iPhone 12 Pro / Pro Max or any
 > later **Pro** model, or a recent iPad Pro. Other phones can install the app but can't scan.
 
@@ -112,6 +115,22 @@ gives it little to follow, so it can lose its place. Give it marks around the ob
 
 ---
 
+## Scanning a room
+
+1. **+** → **Room scan** → name the room → **Start**. (The menu only appears on phones with LiDAR.)
+2. Stand in the room and walk slowly along the walls, pointing the camera at every wall, door,
+   window and piece of furniture. Lines and boxes appear on screen as RoomPlan recognises them.
+3. Tap **Done** when the outline is complete. RoomPlan tidies the room up and shows the result;
+   it's saved straight away. Tap **Finish** to open it.
+4. On the room's page: **View in 3D / AR** to look around it, **Share model** for the `.usdz`, and
+   what it found (walls, doors, windows, openings, objects). **Cancel** during a scan discards it.
+
+Tips: good, even light; open doors you want counted; move slowly and keep the camera about level.
+Glass walls, mirrors and very dark rooms confuse it.
+
+---
+
 ## Roadmap
+- **Room floor plan**: a 2D plan of a room scan with its dimensions, exported as PDF/PNG and CSV.
 - **Phase 2 – Live LiDAR mesh + camera color**: a "large object / furniture" mode that builds a
   mesh in real time, paints it with camera frames, and exports `.usdz` / `.obj`.
