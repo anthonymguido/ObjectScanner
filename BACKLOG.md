@@ -68,6 +68,11 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
 6. [ ] **Quality passes.** Error handling and user-facing messages, accessibility labels, storage cleanup,
    README updates for every user-visible feature.
    Done when: each pass is its own small commit with CI green.
+   Split into passes:
+   - [ ] 6a. Storage clean-up: share/export copies in tmp removed at launch and when a scan is deleted (tested).
+   - 6b. Accessibility labels for icon-only buttons, the floor plan and the live mesh screen.
+   - 6c. Error messages: no bare error text without context; failures to prepare a share are shown, not printed.
+   - 6d. README pass over every feature.
 
 ## Discovered
 <!-- New items found while working go here, then get slotted into the order above. -->

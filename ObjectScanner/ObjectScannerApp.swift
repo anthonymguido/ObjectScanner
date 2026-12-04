@@ -8,6 +8,11 @@ struct ObjectScannerApp: App {
     @StateObject private var store = ScanStore()
     @StateObject private var reconstructor = Reconstructor()
 
+    init() {
+        // Share and export copies from earlier runs; nothing is being shared at launch.
+        TempCleanup.removeAll(in: FileManager.default.temporaryDirectory)
+    }
+
     var body: some SwiftUI.Scene {   // RealityKit also has a Scene type
         WindowGroup {
             ScanListView()

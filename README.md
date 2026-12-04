@@ -154,4 +154,5 @@ rather than a sharp photo texture, and spots no picture saw stay grey. Furniture
 ---
 
 ## Roadmap
-- **Quality passes**: clearer error messages, accessibility labels and storage clean-up.
+- **Quality passes**: clearer error messages and accessibility labels. (Done: copies made for sharing are
+  cleared when the app starts and when you delete a scan, so they don't pile up.)

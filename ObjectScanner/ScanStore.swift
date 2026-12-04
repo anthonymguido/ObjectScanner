@@ -42,13 +42,17 @@ final class ScanStore: ObservableObject {
     }
 
     func delete(at offsets: IndexSet) {
-        for i in offsets { try? fm.removeItem(at: folder(for: scans[i].id)) }
+        for i in offsets {
+            try? fm.removeItem(at: folder(for: scans[i].id))
+            TempCleanup.removeFolders(for: scans[i].id, in: fm.temporaryDirectory)
+        }
         scans.remove(atOffsets: offsets)
         save()
     }
 
     func delete(id: UUID) {
         try? fm.removeItem(at: folder(for: id))
+        TempCleanup.removeFolders(for: id, in: fm.temporaryDirectory)
         scans.removeAll { $0.id == id }
         save()
     }
