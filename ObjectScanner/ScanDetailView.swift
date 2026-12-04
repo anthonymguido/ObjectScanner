@@ -20,6 +20,8 @@ struct ScanDetailView: View {
     @State private var printing = false
     @State private var printStage = ""
     @State private var printResult: String?
+    @State private var floorPlan: FloorPlan?
+    @State private var floorPlanError: String?
 
     private var scan: Scan? { store.scan(scanID) }
     private var isBuildingThis: Bool { reconstructor.activeScanID == scanID }
@@ -79,6 +81,7 @@ struct ScanDetailView: View {
                     buildingSection
                 }
 
+                floorPlanSection(scan)
                 modelSection(scan)
                 printSection(scan)
                 exportSection(scan)
@@ -88,6 +91,7 @@ struct ScanDetailView: View {
             .navigationTitle(scan.name)
             .navigationBarTitleDisplayMode(.inline)
             .task(id: "\(scan.status.rawValue)-\(scan.imageCount)") { refreshSize() }
+            .task(id: "plan-\(scan.status.rawValue)") { loadFloorPlan(scan) }
             .fullScreenCover(isPresented: $viewing) {
                 ModelViewer(url: store.modelURL(for: scanID), title: scan.name)
             }
@@ -103,6 +107,30 @@ struct ScanDetailView: View {
     }
 
     // MARK: Sections
+
+    @ViewBuilder
+    private func floorPlanSection(_ scan: Scan) -> some View {
+        if sections(scan).roomFacts {
+            Section {
+                if let plan = floorPlan, let size = plan.size {
+                    FloorPlanView(plan: plan)
+                        .aspectRatio(PlanLayout.aspectRatio(planSize: size), contentMode: .fit)
+                    FloorPlanLegend()
+                    if let text = plan.dimensionsText {
+                        LabeledContent("Room size", value: text)
+                    }
+                } else if let floorPlanError {
+                    Text(floorPlanError).font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    ProgressView()
+                }
+            } header: {
+                Text("Floor plan")
+            } footer: {
+                Text("Seen from above. Sizes are the outside of the walls RoomPlan found.")
+            }
+        }
+    }
 
     private var buildingSection: some View {
         Section {
@@ -321,6 +349,26 @@ struct ScanDetailView: View {
                 exporting = false
                 exportError = "Export failed: \(error.localizedDescription)"
             }
+        }
+    }
+
+    private func loadFloorPlan(_ scan: Scan) {
+        guard sections(scan).roomFacts else { return }
+        let url = store.roomDataURL(for: scanID)
+        do {
+            let plan = try FloorPlanItems.load(url).normalized()
+            if plan.bounds == nil {
+                floorPlan = nil
+                floorPlanError = "RoomPlan didn't find any walls to draw."
+            } else {
+                floorPlan = plan
+                floorPlanError = nil
+            }
+        } catch {
+            floorPlan = nil
+            floorPlanError = FileManager.default.fileExists(atPath: url.path)
+                ? "The floor plan couldn't be read: \(error.localizedDescription)"
+                : "This room has no floor plan data. Scan it again to get one."
         }
     }
 
