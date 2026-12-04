@@ -99,7 +99,7 @@ final class FurnitureTrimTests: XCTestCase {
     }
 
     func testWriteModelUSDZRoundTrip() throws {
-        try XCTSkipUnless(MDLAsset.canExportFileExtension("usdz"), "ModelIO can't write .usdz here")
+        // Written by ModelIO directly, or packed by UsdzPacker where ModelIO can't write .usdz.
         let url = temp("usdz")
         defer { try? FileManager.default.removeItem(at: url) }
         try MeshIO.writeModel(box(SIMD3(0.5, 0.8, 0.4), at: SIMD3(1, 0, 0)), to: url)

@@ -100,17 +100,39 @@ enum MeshIO {
         case unsupported(String)
         var errorDescription: String? {
             switch self {
-            case .unsupported(let ext): return "This version of iOS can't save .(ext) files."
+            case .unsupported(let ext): return "This version of iOS can't save .\(ext) files."
             }
         }
     }
 
     /// Writes the mesh with ModelIO in the format of the file's extension (e.g. .usdz), grey, with smooth normals.
     /// Positions are written as they are (ARKit: metres, Y up, which is also USD's convention).
+    /// When ModelIO can't write .usdz itself, it writes .usdc (or .usda) and the file is packed into a .usdz here.
     static func writeModel(_ mesh: TriangleMesh, to url: URL) throws {
         let ext = url.pathExtension.lowercased()
-        guard MDLAsset.canExportFileExtension(ext) else { throw ExportError.unsupported(ext) }
         guard mesh.triangleCount > 0 else { throw LoadError.noGeometry }
+        let asset = makeAsset(mesh)
+        try? FileManager.default.removeItem(at: url)
+        if ext == "usdz", !MDLAsset.canExportFileExtension("usdz") {
+            guard let inner = usdzLayerExtension else { throw ExportError.unsupported(ext) }
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("usdz-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let layer = dir.appendingPathComponent("model.\(inner)")
+            try asset.export(to: layer)
+            try UsdzPacker.pack([(name: layer.lastPathComponent, data: try Data(contentsOf: layer))]).write(to: url, options: .atomic)
+            return
+        }
+        guard MDLAsset.canExportFileExtension(ext) else { throw ExportError.unsupported(ext) }
+        try asset.export(to: url)
+    }
+
+    /// The USD layer format ModelIO can write here for packing into a .usdz: binary if possible, else text.
+    static var usdzLayerExtension: String? {
+        ["usdc", "usda"].first { MDLAsset.canExportFileExtension($0) }
+    }
+
+    private static func makeAsset(_ mesh: TriangleMesh) -> MDLAsset {
         let allocator = MDLMeshBufferDataAllocator()
         // SIMD3<Float> is 16 bytes in memory; pack to 12.
         var packed = [Float]()
@@ -129,8 +151,7 @@ enum MeshIO {
         mdlMesh.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 0.6)
         let asset = MDLAsset()
         asset.add(mdlMesh)
-        try? FileManager.default.removeItem(at: url)
-        try asset.export(to: url)
+        return asset
     }
 
     private static func appendLE<T: FixedWidthInteger>(_ value: T, to data: inout Data) {

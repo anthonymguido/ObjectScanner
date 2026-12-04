@@ -124,7 +124,7 @@ struct ScanDetailView: View {
                     LabeledContent("Trimmed size", value: trimmed.sizeText)
                     LabeledContent("Trimmed detail", value: trimmed.detailText)
                 }
-                Stepper("Extra room around it: (trimMarginCM) cm", value: $trimMarginCM, in: 0...30, step: 5)
+                Stepper("Extra room around it: \(trimMarginCM) cm", value: $trimMarginCM, in: 0...30, step: 5)
                     .disabled(trimming)
                 if trimming {
                     HStack { ProgressView(); Text("Trimming…").foregroundStyle(.secondary) }
@@ -170,7 +170,7 @@ struct ScanDetailView: View {
     }
 
     private func shareMesh(name: String, trimmed: Bool = false) {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("mesh-(scanID.uuidString)", isDirectory: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("mesh-\(scanID.uuidString)", isDirectory: true)
         let dest = dir.appendingPathComponent(trimmed ? FileNames.trimmedMesh(name) : FileNames.mesh(name))
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -179,7 +179,7 @@ struct ScanDetailView: View {
             shareItems = [dest]
             sharing = true
         } catch {
-            print("Failed to prepare mesh for sharing: (error)")
+            print("Failed to prepare mesh for sharing: \(error)")
         }
     }
 
