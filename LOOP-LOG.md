@@ -8,3 +8,4 @@ One line per iteration: date | backlog item | commit | CI result | notes
 2026-12-03 | 2c ObjectFinder -> FinderMath | 7da45b1 | green (82 tests, 13 s) | stats/pick/outline/depth/size/ready rules now pure; analyze() just reads the mask and depth
 2026-12-03 | 2d Reconstructor + PrintExporter helpers | 51cdebc | green (98 tests, 11 s) | tileBoxes/tiled note/build result + findFloor/taubinSmooth tested; item 2 complete
 2026-12-04 | 3a Room scan kind + storage + recovery | bf0edd8 | green (109 tests) | item 3 split into 3a-3c; test job waited ~14 min for a runner and gh API gave 502s (watch loop now re-checks status)
+2026-12-04 | 3b Room capture screen (RoomPlan) | 440d7cf | green (117 tests) | RoomCaptureView + model.usdz/room.json save, +-menu Object/Room; on-device behaviour unverified (phone checklist)

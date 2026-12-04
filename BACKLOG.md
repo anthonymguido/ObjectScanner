@@ -26,7 +26,7 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    Split into pieces:
    - [x] 3a. `ScanKind.room`, `ScanStore.create(kind:)`, `roomDataURL` (room.json; the room's 3D model is model.usdz),
      restart recovery for room scans (pure `ScanStore.recovered`, tested), list row shows "Room".
-   - 3b. Room capture screen (`RoomCaptureView` in a `UIViewRepresentable`, Done/Cancel), `RoomBuilder` → export
+   - [x] 3b. Room capture screen (`RoomCaptureView` in a `UIViewRepresentable`, Done/Cancel), `RoomBuilder` → export
      model.usdz + room.json, "New room scan" entry point guarded by `RoomCaptureSession.isSupported`.
    - 3c. Room scan detail page: view in AR / share model.usdz, room facts (counts of walls, doors, windows, objects);
      hide the photo/build/print/export sections that only apply to object scans. README section.
