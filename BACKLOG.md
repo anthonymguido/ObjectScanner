@@ -51,7 +51,7 @@ Mark `[x]` when done (CI green), or `blocked: <reason>`.
    - [x] 5b. Live scanning screen: `ARWorldTrackingConfiguration.sceneReconstruction = .mesh` on LiDAR devices,
      mesh shown as it grows, Done saves pieces; new scan kind "Furniture" in the + menu.
    - [x] 5c. Crop box around the furniture, export `.obj` and `.usdz` (ModelIO), view in 3D / share.
-   - [ ] 5c2. Pack the usdz ourselves: ModelIO can't write `.usdz` on the CI simulator (the round-trip test skips),
+   - [x] 5c2. Pack the usdz ourselves: ModelIO can't write `.usdz` on the CI simulator (the round-trip test skips),
      so write `.usdc` with ModelIO and store it in a zip with 64-byte-aligned data (the USDZ rule). Done when a
      packed file round-trips through ModelIO in a test that does not skip; CI green.
    - 5d. Camera colour: sample captured frames per vertex, coloured OBJ / USDZ.
